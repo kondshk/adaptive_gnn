@@ -3,11 +3,11 @@
 
 Every number in the results tables (and the derived numbers quoted in the
 text) is recomputed here from the per-shot failure vectors in results/, not
-copied from a summary file. paper/build_v5.py inserts these rows into the
+copied from a summary file. paper/v5/build_v5.py inserts these rows into the
 manuscript, and
 
     python make_tables.py                    # print every table and number
-    python make_tables.py --check paper/STAR_GNN_BB_v5.tex
+    python make_tables.py --check paper/v5/STAR_GNN_BB_v5.tex
 
 prints the rows or checks that each generated row appears verbatim (up to
 whitespace) in the manuscript.

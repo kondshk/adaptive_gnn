@@ -5,7 +5,7 @@ Also defines the model and training configuration of Table 2. The five
 checkpoints it writes (results/headline_v2/seed*_best.pt) are reused by
 audit_failure_sets.py, audit_gradient.py and audit_tables_v2.py gnn_vs_bposd.
 
-Differences from the single-seed run behind the 15.4% of the reviewed draft:
+Differences from the single-seed run behind the 15.4% of the earlier v2 draft:
   * train / validation / test are generated with distinct RNG seeds, so no
     test shot shares a random stream with a training shot;
   * the checkpoint is selected on a separate validation set, and the test set

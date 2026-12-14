@@ -14,13 +14,14 @@ the two components).
 
 Subcommands:
   bposd_configs   Table 3  (288 code, p=0.04, BP / BP-OSD configurations)
-  decomposition   Fig. 4   (288 code, p=0.04, flooding -> serial -> +OSD)
-  gnn_vs_bposd    Table 5 / Fig. 5 (72 code, headline_v2 GNN + BP-OSD)
-  oracle          Table 7 / Fig. 6 (per-qubit log-normal rates, 3 codes;
+  decomposition   Fig. 3   (288 code, p=0.04, flooding -> serial -> +OSD)
+  gnn_vs_bposd    Table 6 / Fig. 4 (72 code, headline_v2 GNN + BP-OSD)
+  oracle          Table 9 / Fig. 5 (per-qubit log-normal rates, 3 codes;
                   the paper uses --anchor mean, the default)
   invariance      Sec. 5.2: uniform-prior and eta bit-identity checks
 
-Section, table and figure numbers refer to paper_v4/STAR_GNN_BB_v4.tex.
+Section, table and figure numbers refer to the v5 manuscript,
+paper/v5/STAR_GNN_BB_v5.tex.
 """
 from __future__ import annotations
 
@@ -134,7 +135,7 @@ def save(name, summary, arrays):
     print(json.dumps(summary, indent=2)[:3000])
 
 
-# ------------------------------------------------------ Table 3 and Fig. F1
+# ------------------------------------------------------ Table 3 and Fig. 3 (fig_F1)
 CONFIGS = {
     "bp_parallel_ps30": (PARALLEL_PS30, False),
     "bp_serial_ms100": (SERIAL_MS, False),
@@ -161,7 +162,7 @@ def run_configs(tag, keys, shots, seed, workers, code_name="288_12_18", p=0.04):
     save(tag, summ, f)
 
 
-# ------------------------------------------------------ Table 5 / Fig. F4
+# ------------------------------------------------------ Table 6 and Fig. 4 (fig_F4)
 def _gnn_chunk(args):
     import torch
     from torch_geometric.data import Data
@@ -221,7 +222,7 @@ def run_gnn_vs_bposd(ps, shots, workers):
     save("gnn_vs_bposd", summ, arrays)
 
 
-# ------------------------------------------------------ Table 6 / Fig. F2
+# ------------------------------------------------------ Table 9 and Fig. 5 (fig_F2)
 def _oracle_chunk(args):
     code_name, p, sigma, shots, seed, anchor = args
     n = code(code_name)[0].shape[1]

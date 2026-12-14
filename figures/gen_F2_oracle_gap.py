@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate fig_F2_oracle_gap (Fig. 6): mean-prior vs oracle BP-OSD LER.
+"""Generate fig_F2_oracle_gap (Fig. 5): mean-prior vs oracle BP-OSD LER.
 
 Absolute LERs with Wilson 95% intervals against the per-qubit spread sigma,
 one colour and marker per code at its own operating point. Lines join the

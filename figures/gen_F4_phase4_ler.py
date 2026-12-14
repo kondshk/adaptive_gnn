@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate fig_F4_phase4_ler (Fig. 5) — column width (3.3 in).
+"""Generate fig_F4_phase4_ler (Fig. 4) — column width (3.3 in).
 
 Serial BP-OSD with Wilson 95% intervals; GNN+OSD as the mean over the five
 training seeds with the seed range as error bar. A point is marked when every

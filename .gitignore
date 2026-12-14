@@ -27,12 +27,18 @@ data/graph_*_meta.json
 .DS_Store
 Thumbs.db
 
-# Misc
+# Stray files left by shell mistakes and temporary tools
 =2.2.8
 nul
 tmpclaude*
-docs/fig_interleaved_pipeline.aux
-docs/fig_interleaved_pipeline.log
 
-# Intermediate figure outputs (the paper's copies are in paper_v4/figures/)
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.synctex.gz
+
+# Intermediate outputs of figures/gen_*.py (the paper's copies are in paper/v5/figures/)
 figures/*.pdf

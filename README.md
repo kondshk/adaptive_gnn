@@ -1,15 +1,31 @@
 # GNN-Augmented BP Architectures for QLDPC Decoding
 
-Code, data and results for the paper *GNN-Augmented BP Architectures for QLDPC
-Decoding* (Konduru, Chedalla, Raveendran). An earlier version of this work was
-presented as a poster at QEC 2026 (8th International Quantum Error Correction
-Conference, Santa Barbara, CA, June 2026; submission #195).
+Code, data, results and manuscripts for the paper *GNN-Augmented BP
+Architectures for QLDPC Decoding* (Konduru, Chedalla, Raveendran). An earlier
+version of this work was presented as a poster at QEC 2026 (8th International
+Quantum Error Correction Conference, Santa Barbara, CA, June 2026; submission
+#195).
 
 ## Authors
 
 **Jothiradithya (Sai) Konduru** · Paradise Valley High School
 **Anish Chedalla** · Paradise Valley High School
 **Dr. Nithin Raveendran** · University of Arizona (STAR Lab / QEC Labs) · nithin@arizona.edu
+
+## Manuscript versions
+
+Each version has its own folder under [`paper/`](paper/) with the PDF, its
+LaTeX source, the bibliography and the figures.
+
+| Folder | Version | Date | Pages | What it is |
+|---|---|---|---|---|
+| [`paper/reviewed/`](paper/reviewed/) | Reviewed draft | 3 Oct 2026 | 14 | The draft reviewed in the October 2026 review memo |
+| [`paper/v5/`](paper/v5/) | v5 | 16 Oct 2026 | 19 | The revision that answers every item of that memo |
+| `paper/v6/` | v6 | — | — | Final draft (to be added) |
+
+The changes from the reviewed draft to v5 are marked in
+[`paper/v5/STAR_GNN_BB_reviewed_to_v5_tracked_changes.pdf`](paper/v5/STAR_GNN_BB_reviewed_to_v5_tracked_changes.pdf)
+and explained item by item in [`docs/REVISION_v5.md`](docs/REVISION_v5.md).
 
 ## What the paper shows
 
@@ -44,17 +60,17 @@ On bivariate bicycle (BB) codes under $Z$-biased noise ($\eta=20$):
 
 | Path | Contents |
 |---|---|
-| `paper/` | Manuscript (`STAR_GNN_BB_v5.tex`, `references.bib`, `figures/`), the reviewed version it was built from (`reviewed/`), `build_v5.py`, which applies every revision to that version, and the tracked-changes PDF |
+| `paper/` | One folder per manuscript version (table above) |
 | `audit_*.py` | One script per experiment (table below) |
 | `make_tables.py` | Rebuilds every results table from the stored per-shot outcomes and checks it against the manuscript |
 | `reproduce_all.sh` | Re-runs every experiment, checks the tables and redraws the figures |
 | `results/` | Per-shot outcomes and JSON summaries for every table and figure, and the trained GNN checkpoints |
 | `data/` | Datasets of the headline experiment and the capacity test |
-| `gnn_pipeline/` | TannerGNN model, min-sum BP, failure criterion, data generation, DEM decoder |
+| `gnn_pipeline/` | TannerGNN model, min-sum BP, failure criterion, data generation, DEM decoder. `train_unified.py`, `dataset.py`, `dem_dataset.py` and `monitoring.py` are the original training pipeline: no v5 result uses them, but they hold the training code of the FiLM and interleaved variants described (not evaluated) in Appendix A |
 | `astra_stim/` | Stim memory circuits and the biased / per-qubit circuit noise |
 | `codes/` | Bivariate bicycle code construction |
-| `figures/` | Figure scripts and `make_all_figures.sh` |
-| `docs/` | TikZ sources of the diagrams, `PROVENANCE.md` (where each number comes from) and `REVISION_v5.md` (what changed for the review) |
+| `figures/` | Figure scripts, the TikZ sources of the diagrams (`figures/diagrams/`) and `make_all_figures.sh` |
+| `docs/` | `REVISION_v5.md` (what changed for each review item) and `PROVENANCE.md` (where each number comes from) |
 | `tests/` | Unit tests |
 
 ## Reproducing the paper
@@ -77,7 +93,7 @@ Tables 4–8 only up to seed-to-seed variation; in a clean-clone check it gave
 12.3% ± 0.7% against the paper's 12.5% ± 0.6% at p = 0.04, with every
 conclusion unchanged.
 
-| Paper item | Script | Results |
+| Paper item (v5) | Script | Results |
 |---|---|---|
 | Tables 2 and 4 (five GNN seeds) | [`audit_headline_v2.py`](audit_headline_v2.py) `--make_data --baselines --seed 0 ... --seed 4 --summary` | [`results/headline_v2/`](results/headline_v2/) |
 | Table 3, Fig. 3, invariance checks (Sec. 5.1–5.2) | [`audit_tables_v2.py`](audit_tables_v2.py) `bposd_configs`, `decomposition`, `invariance` | [`results/tables_v2/`](results/tables_v2/) |
@@ -89,8 +105,8 @@ conclusion unchanged.
 | Table 9, Fig. 5 (oracle gap) | [`audit_tables_v2.py`](audit_tables_v2.py) `oracle` | [`results/tables_v2/`](results/tables_v2/) |
 | Table 10, Fig. 6 (drift) | [`audit_drift.py`](audit_drift.py) `train`, `eval` | [`results/drift/`](results/drift/) |
 | Tables 11–12, Fig. 7 (circuit level) | [`audit_circuit_v2.py`](audit_circuit_v2.py) `--oracle` (two runs, see `reproduce_all.sh`) | [`results/circuit_v2/`](results/circuit_v2/) |
-| All results tables | [`make_tables.py`](make_tables.py) (`--check paper/STAR_GNN_BB_v5.tex`) | — |
-| All figures | [`figures/make_all_figures.sh`](figures/make_all_figures.sh) | [`paper/figures/`](paper/figures/) |
+| All results tables | [`make_tables.py`](make_tables.py) (`--check paper/v5/STAR_GNN_BB_v5.tex`) | — |
+| All figures | [`figures/make_all_figures.sh`](figures/make_all_figures.sh) | [`paper/v5/figures/`](paper/v5/figures/) |
 
 [`docs/PROVENANCE.md`](docs/PROVENANCE.md) maps every table, figure and
 in-text number to its script, stored output and code path.

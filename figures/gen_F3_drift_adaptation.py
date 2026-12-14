@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate fig_F3_drift_adaptation (Fig. 7) from results/drift/drift.json.
+"""Generate fig_F3_drift_adaptation (Fig. 6) from results/drift/drift.json.
 
 LER of serial BP-OSD under per-qubit OU drift against the volatility v, for
 five per-qubit rate estimates. Oracle, stale, mean and empir: pooled LER over

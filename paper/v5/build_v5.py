@@ -9,17 +9,17 @@ Numeric table rows are not typed by hand: they come from make_tables.py, which
 recomputes them from the stored per-shot outcomes.
 
 Usage (from the repository root):
-    python paper/build_v5.py
+    python paper/v5/build_v5.py
 """
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # repository root
 sys.path.insert(0, str(ROOT))
 import make_tables as MT  # noqa: E402
 
 SRC = ROOT / "paper" / "reviewed" / "STAR_GNN_BB_reviewed.tex"
-DST = ROOT / "paper" / "STAR_GNN_BB_v5.tex"
+DST = ROOT / "paper" / "v5" / "STAR_GNN_BB_v5.tex"
 s = SRC.read_text()
 log = []
 
@@ -1041,8 +1041,8 @@ assert r"sec:film" not in s and r"sec:neuralbp" not in s, "dangling refs to move
 # =====================================================================
 # Drift section (M10), filled from results/drift/drift.json
 # =====================================================================
-sys.path.insert(0, str(ROOT / "paper"))
-import drift_text  # noqa: E402  (paper/drift_text.py)
+sys.path.insert(0, str(ROOT / "paper" / "v5"))
+import drift_text  # noqa: E402  (paper/v5/drift_text.py)
 dt = drift_text.build(MT)
 for key in ("<<DRIFT_SECTION>>", "<<ABSTRACT_DRIFT>>", "<<CONCLUSION_DRIFT>>", "<<LIMITATION_DRIFT>>"):
     if s.count(key) != 1:

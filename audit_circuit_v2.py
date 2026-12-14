@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Circuit-level oracle gap on [[72,12,6]] with complete detectors (Table 9, Fig. 8).
+"""Circuit-level oracle gap on [[72,12,6]] with complete detectors (Table 12, Fig. 7).
 
 The original circuit had no first-round Z-check detectors and no detectors
 comparing the last ancilla round with the final data measurement, so faults
@@ -8,7 +8,7 @@ This script:
 
   --uniform   BP-OSD logical failure rate under uniform circuit noise, with the
               fixed circuit and with the legacy detector set (for comparison);
-  --oracle    the Table 9 oracle-gap experiment: per-qubit log-normal rates
+  --oracle    the Table 12 oracle-gap experiment: per-qubit log-normal rates
               p_q = p * exp(sigma * z_q - sigma^2/2), z_q ~ N(0,1), so the mean
               rate is p (--anchor median drops the -sigma^2/2), decoded with
               (a) a uniform prior at the mean rate, (b) a uniform prior at the
@@ -16,7 +16,7 @@ This script:
 
 Decoder: serial min-sum BP-OSD-CS-10, scaling 0.8, 100 iterations, on the
 detector error model. The defaults are the paper's settings; the two runs
-behind Table 9 are
+behind Table 12 are
 
   python audit_circuit_v2.py --oracle --p 0.001 0.003 --profiles 20 --shots_per_profile 500 --scaling 0.8 --anchor mean --tag _v4_paper_points
   python audit_circuit_v2.py --oracle --p 0.01 --profiles 40 --shots_per_profile 500 --scaling 0.8 --anchor mean --tag _v4_p010

@@ -147,7 +147,7 @@ def run(split):
             broke_early_stopping=int((~early_bp & early_g).sum()))
         print(f"{split} seed {seed}: GNN-BP {int(fail_g.sum())} fails (early stop {int(early_g.sum())}); "
               f"fixed {res['gnn'][f's{seed}']['fixed']}", flush=True)
-    # failure rates with and without a symmetric configuration, for every decoder of Table 6
+    # failure rates with and without a symmetric configuration, for every decoder of Table 7
     fs = np.load(ROOT / "results" / "failure_sets" / f"{split}_failures.npz")
     res["by_symmetric"] = {
         k: dict(with_symmetric=int((fs[k] & sym).sum()), without_symmetric=int((fs[k] & ~sym).sum()),

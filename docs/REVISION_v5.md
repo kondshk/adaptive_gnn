@@ -1,17 +1,18 @@
 # Revision v5: what changed for each review item
 
 This file answers the October 2026 review memo item by item. It starts from
-the PDF that was reviewed, a 14-page build dated 3 October. Its source is
-reconstructed exactly as `paper/reviewed/STAR_GNN_BB_reviewed.tex`, and the
-text was checked word for word against that PDF.
+the PDF that was reviewed, a 14-page build dated 3 October
+(`paper/reviewed/STAR_GNN_BB_reviewed.pdf`). Its source is reconstructed
+exactly as `paper/reviewed/STAR_GNN_BB_reviewed.tex`, and the text was
+checked word for word against that PDF.
 
-- `paper/build_v5.py` applies every change as an exact replacement. Each
+- `paper/v5/build_v5.py` applies every change as an exact replacement. Each
   change carries a tag naming the item it answers.
-- `paper/STAR_GNN_BB_reviewed_to_v5_tracked_changes.pdf` shows the changes
+- `paper/v5/STAR_GNN_BB_reviewed_to_v5_tracked_changes.pdf` shows the changes
   in the text.
 - Table values are not typed by hand. `make_tables.py` recomputes them from
   the stored per-shot outcomes, and `python make_tables.py --check
-  paper/STAR_GNN_BB_v5.tex` confirms that every generated row is in the
+  paper/v5/STAR_GNN_BB_v5.tex` confirms that every generated row is in the
   manuscript.
 
 Each item below has four parts:

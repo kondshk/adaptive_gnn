@@ -2,13 +2,13 @@
 
 The methods paragraph states every parameter of audit_drift.py; the results
 paragraph is filled from results/drift/drift.json, so no number is typed by
-hand. Used by paper/build_v5.py.
+hand. Used by paper/v5/build_v5.py.
 """
 import json
 import math
 import pathlib
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # repository root
 
 
 def _section(MT):

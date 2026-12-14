@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""X- and Z-component failure rates for the headline experiment (Table 4).
+"""X- and Z-component failure rates (Table 5) for the headline experiment (Table 4).
 
 The headline failure criterion combines the two CSS components by OR. This
 script reports each component separately on the headline test sets:
@@ -14,7 +14,7 @@ prior LLR l = ln((1-p)/p) on both components; serial min-sum BP-OSD-CS-10 with
 priors p_Z, p_X; and GNN-BP with the five headline checkpoints, where the GNN
 correction Delta is added to l on both components (the paper's setting) or on
 the Z component only (the component the GNN is trained on). GNN + serial BP-OSD
-(Tables 5-6) is evaluated the same two ways: the corrected rate
+(Tables 6-7) is evaluated the same two ways: the corrected rate
 sigma(-(l + Delta)) as the prior of both components, or of the Z component only
 (the X component then keeps the prior of l).
 
@@ -79,7 +79,7 @@ def run(split):
         corr = h.gnn_corrections(load_gnn(seed), loader)
         est[f"gnn_bp10_s{seed}"] = torch_bp(h, s, 10, corr, corr)
         est[f"gnn_bp10_zonly_s{seed}"] = torch_bp(h, s, 10, corr, None)
-        # GNN + serial BP-OSD: corrected prior on both components (Tables 5-6) or on Z only
+        # GNN + serial BP-OSD: corrected prior on both components (Tables 6-7) or on Z only
         q = 1.0 / (1.0 + np.exp(s.llr[:, None].astype(np.float64) + corr.numpy().astype(np.float64)))
         q0 = np.broadcast_to(1.0 / (1.0 + np.exp(s.llr[:, None].astype(np.float64))), q.shape)
         est[f"gnn_bposd_s{seed}"] = bposd(h, s, q, q)

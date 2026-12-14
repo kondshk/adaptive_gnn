@@ -57,7 +57,7 @@ python audit_circuit_v2.py --oracle --p 0.001 0.003 --profiles 20 --shots_per_pr
 python audit_circuit_v2.py --oracle --p 0.01 --profiles 40 --shots_per_profile 500 --scaling 0.8 --anchor mean --tag _v4_p010
 
 step "Check every results table of the manuscript against the regenerated outcomes"
-python make_tables.py --check paper/STAR_GNN_BB_v5.tex
+python make_tables.py --check paper/v5/STAR_GNN_BB_v5.tex
 
 step "Redraw the figures"
 bash figures/make_all_figures.sh

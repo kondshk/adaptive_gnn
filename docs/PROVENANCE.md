@@ -1,13 +1,14 @@
 # Where each result in the paper comes from
 
-Numbers refer to [`paper/STAR_GNN_BB_v5.tex`](../paper/STAR_GNN_BB_v5.tex).
+Numbers refer to the v5 manuscript,
+[`paper/v5/STAR_GNN_BB_v5.tex`](../paper/v5/STAR_GNN_BB_v5.tex).
 Every experiment script writes a JSON summary together with the per-shot
 failure vectors (`*_failures.npz` or `*.npy`).
 [`make_tables.py`](../make_tables.py) recomputes every results table from
 those per-shot vectors (not from the JSON summaries), and
-[`paper/build_v5.py`](../paper/build_v5.py) inserts its rows into the
+[`paper/v5/build_v5.py`](../paper/v5/build_v5.py) inserts its rows into the
 manuscript, so no table value is typed by hand. `python make_tables.py
---check paper/STAR_GNN_BB_v5.tex` confirms that every generated row appears
+--check paper/v5/STAR_GNN_BB_v5.tex` confirms that every generated row appears
 in the manuscript.
 
 All experiments use one failure criterion,
@@ -30,7 +31,7 @@ and flips a logical operator; the X and Z components are combined by OR.
 | Table 9, Fig. 5, oracle gap (Sec. 5.5) | `python audit_tables_v2.py oracle` | [`results/tables_v2/oracle_mean*`](../results/tables_v2/) |
 | Table 10, Fig. 6, drift (Sec. 5.6) | `python audit_drift.py train`, `python audit_drift.py eval` | [`results/drift/`](../results/drift/) |
 | Tables 11-12, Fig. 7, circuit level (Sec. 5.7) | `python audit_circuit_v2.py --oracle ...` (two runs, see [`reproduce_all.sh`](../reproduce_all.sh)); noise model in [`astra_stim/biased_noise.py`](../astra_stim/biased_noise.py), circuit in [`astra_stim/qldpc_circuit.py`](../astra_stim/qldpc_circuit.py), DEM in [`gnn_pipeline/dem_decoder.py`](../gnn_pipeline/dem_decoder.py) | [`results/circuit_v2/`](../results/circuit_v2/) |
-| Fig. 1 and Fig. 8 (appendix), diagrams | TikZ sources in [`docs/`](./) | |
+| Fig. 1 and Fig. 8 (appendix), diagrams | TikZ sources in [`figures/diagrams/`](../figures/diagrams/) | |
 
 [`reproduce_all.sh`](../reproduce_all.sh) runs every command above in order
 and then checks the manuscript tables; [`figures/make_all_figures.sh`](../figures/make_all_figures.sh)
@@ -96,10 +97,10 @@ redraws all eight figures from the stored results.
 
 ## Version history
 
-- [`paper/reviewed/STAR_GNN_BB_reviewed.tex`](../paper/reviewed/STAR_GNN_BB_reviewed.tex)
-  is the version reviewed in October 2026 (rebuilt from the v4 build script
-  and checked against the PDF that was sent).
-  [`paper/build_v5.py`](../paper/build_v5.py) applies every v5 change to it;
-  [`docs/REVISION_v5.md`](REVISION_v5.md) lists them per review item.
+- [`paper/reviewed/`](../paper/reviewed/) holds the version reviewed in
+  October 2026: the PDF that was sent for review, its LaTeX source (rebuilt
+  from the v4 build script and checked against that PDF) and its figures.
+  [`paper/v5/build_v5.py`](../paper/v5/build_v5.py) applies every v5 change
+  to it; [`docs/REVISION_v5.md`](REVISION_v5.md) lists them per review item.
 - Earlier versions (v2 to v4, and files used only by them) are in the git
   history; `paper_v4/` is at commit `72f2cf4`.

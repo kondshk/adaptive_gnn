@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drift experiment (Sec. 5.6, Table 8, Fig. 7) on [[72,12,6]], fully specified.
+"""Drift experiment (Sec. 5.6, Table 10, Fig. 6) on [[72,12,6]], fully specified.
 
 Noise. Each data qubit i has a log-rate offset x_i(t) that follows a discrete
 Ornstein-Uhlenbeck (AR(1)) process, independently across qubits:
@@ -50,7 +50,7 @@ McNemar p-values are optimistic; the stream-level sign test is the robust one).
 
 Usage:
     python audit_drift.py train      # five estimator checkpoints -> results/drift/
-    python audit_drift.py eval       # Table 8 / Fig. 7 -> results/drift/drift.json
+    python audit_drift.py eval       # Table 10 / Fig. 6 -> results/drift/drift.json
 """
 from __future__ import annotations
 
