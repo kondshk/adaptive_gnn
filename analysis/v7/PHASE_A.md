@@ -1,6 +1,6 @@
 # Phase A reproduction
 
-This is an exploratory architecture comparison. All learned configurations use training seed 0. Run commands from the v7 root in a clean local copy with the environment in results/v7/hardware.json. Training directories are preserved and the trainer refuses to overwrite them. The archived results are in results/v7/phase_a. Validation data must stay separate from later test draws.
+This is an exploratory architecture comparison. All learned configurations use training seed 0. Run commands from the v7 root in a clean local copy with the environment in results/v7/phase_bc/hardware.json. Training directories are preserved and the trainer refuses to overwrite them. The archived results are in results/v7/phase_a. Validation data must stay separate from later test draws.
 
 ## Protocol
 

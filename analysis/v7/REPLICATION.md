@@ -4,7 +4,7 @@
 
 We kept both configurations and correction multipliers from [the validation search](OPTUNA.md) fixed. We extended training seeds 0–2 to 0–4 and evaluated them on fresh paired shots. Every model trained on [[72,12,6]]. No training or calibration used either larger code. The two larger codes have the same local degrees, so this tests transfer within one family at one noise setting. It cannot isolate the effect of distance.
 
-The seven-layer model yields the lowest block error of the two neural candidates at ten iterations. The three-layer model can run as a small lookup followed by up to six BP iterations. These are distinct deployments. [Matplotlib overview](../../results/v7/replication/comparison.png)
+The seven-layer model yields the lowest block error of the two neural candidates at ten iterations. The three-layer model can run as a small lookup followed by up to six BP iterations. These are distinct deployments. [Overview](../../results/v7/replication/comparison.png)
 
 ## Fixed flooding budgets
 

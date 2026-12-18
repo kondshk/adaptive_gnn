@@ -1,6 +1,6 @@
 # Neural search and independent evaluation
 
-Research question: can a learned per-qubit prior lower block error and shorten flooding BP decoding? The search prioritizes block LER and records timing separately. All results are local development work. No edits to either manuscript.
+Can a learned per-qubit prior lower block error and shorten flooding BP decoding? The search prioritizes block LER and records timing separately. The three-seed evaluation preceded the independent five-seed transfer study.
 
 ## Protocol fixed before opening new outcomes
 

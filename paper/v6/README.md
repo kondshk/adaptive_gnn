@@ -95,11 +95,6 @@ on the BB code. The gradient stress case uses a less biased, higher
 rate batch to avoid saturation of all X marginals. The tiny training
 run uses the proposed range and bias. Neither establishes performance.
 
-## Before submission
-
-Record the release commit, environment, runner and command logs.
-Have someone independent of the script author run the verification
-in a fresh environment and record differences. Verify repository
-visibility and update the availability paragraph after publication.
-Compare a preserved Overleaf build with the local PDF before filing
-page references in the response.
+For the current manuscript and its transfer experiments, see the
+[v7 reproduction guide](../../analysis/v7/README.md). Figure and table
+numbers in this file refer to the archived v6 manuscript.

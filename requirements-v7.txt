@@ -1,0 +1,11 @@
+# Direct dependencies used in the v7 replay on Windows, Python 3.13.5.
+# Install CUDA-enabled torch 2.6.0+cu124 first for a GPU replay.
+# For summary verification alone install only NumPy.
+numpy==2.3.2
+scipy==1.16.1
+matplotlib==3.10.5
+stim==1.15.0
+torch==2.6.0
+torch-geometric==2.7.0
+ldpc==2.4.1
+pytest==9.0.2

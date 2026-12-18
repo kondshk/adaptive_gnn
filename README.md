@@ -1,132 +1,55 @@
-# GNN-Augmented BP Architectures for QLDPC Decoding
+# GNN-Assisted Belief Propagation for Bivariate Bicycle Codes
 
-Code, data, results and manuscripts for the paper *GNN-Augmented BP
-Architectures for QLDPC Decoding* (Konduru, Chedalla, Raveendran). An earlier
-version of this work was presented as a poster at QEC 2026 (8th International
-Quantum Error Correction Conference, Santa Barbara, CA, June 2026; submission
-#195).
+Jothiradithya Sai Konduru, Anish Chedalla and Nithin Raveendran
 
-## Authors
+[Read the paper](output/pdf/STAR_GNN_BB_v7_transfer.pdf) · [Overleaf ZIP](output/pdf/STAR_GNN_BB_v7_transfer.zip) · [LaTeX source](paper/v7/transfer/main.tex) · [Reproduction guide](analysis/v7/README.md) · [Earlier versions](paper/README.md)
 
-**Jothiradithya (Sai) Konduru** · Paradise Valley High School
-**Anish Chedalla** · Paradise Valley High School
-**Dr. Nithin Raveendran** · University of Arizona (STAR Lab / QEC Labs) · nithin@arizona.edu
+A graph neural network learns a starting reliability for each qubit from the syndrome. Flooding belief propagation (BP) then decodes both error components. We trained on [[72,12,6]] and used the same networks on two larger bivariate bicycle codes without retraining.
 
-## Manuscript versions
+## How much does the learned prior help?
 
-Each version has its own folder under [`paper/`](paper/) with the PDF, its
-LaTeX source, the bibliography and the figures.
+The seven-layer GNN lowered block logical error rate (LER) at ten fixed BP iterations on all three codes. Each row uses 20,000 paired shots at nominal error rate 0.04 and Z bias 20. GNN results average five independent training seeds.
 
-| Folder | Version | Date | Pages | What it is |
-|---|---|---|---|---|
-| [`paper/reviewed/`](paper/reviewed/) | Reviewed draft | 3 Oct 2026 | 14 | The draft reviewed in the October 2026 review memo |
-| [`paper/v5/`](paper/v5/) | v5 | 16 Oct 2026 | 19 | The revision that answers every item of that memo |
-| `paper/v6/` | v6 | — | — | Final draft (to be added) |
+| Code | BP-10 LER | GNN-BP-10 LER | Relative reduction |
+|---|---:|---:|---:|
+| [[72,12,6]] | 10.530% | 8.285% | 21.3% |
+| Gross [[144,12,12]] | 7.370% | 3.773% | 48.8% |
+| two-Gross [[288,12,18]] | 9.990% | 3.790% | 62.1% |
 
-The changes from the reviewed draft to v5 are marked in
-[`paper/v5/STAR_GNN_BB_reviewed_to_v5_tracked_changes.pdf`](paper/v5/STAR_GNN_BB_reviewed_to_v5_tracked_changes.pdf)
-and explained item by item in [`docs/REVISION_v5.md`](docs/REVISION_v5.md).
+Serial BP with ordered-statistics decoding (BP-OSD) gave lower error rates. The two-Gross BP-OSD estimate is preliminary with five failures. The three codes differ in length, encoding rate and distance.
 
-## What the paper shows
+## Can the prior save decoding time?
 
-On bivariate bicycle (BB) codes under $Z$-biased noise ($\eta=20$):
+Direct evaluation of the seven-layer GNN added substantial cost. We tabulated a separate three-layer network using 30,856 entries per nominal rate and checkpoint. With first-match stopping, the table and six BP iterations at most improved accuracy over BP capped at ten and cut median CPU time by **7.7–19.4% per batch of 64**. Single-shot gains were inconsistent. These measurements exclude setup and use an Intel Core Ultra 9 185H.
 
-- **A GNN gain over the decoder it is developed with.** A Tanner-graph GNN
-  trained with a per-qubit focal loss, and whose checkpoint is selected with
-  10-iteration flooding BP, reduces that decoder's logical error rate on
-  [[72,12,6]] by 12.5% ± 0.6% at p = 0.04 and 10.6% ± 0.7% at p = 0.06 (five
-  training seeds, held-out data). The whole gain is in the Z component.
-- **The gain does not carry over to a stronger decoder.** The same
-  corrections never improve serial min-sum BP-OSD. The two decoders' failure
-  sets overlap strongly (93% of BP-OSD failures are BP failures), and the GNN
-  mostly repairs shots on which BP converges slowly and which BP-OSD already
-  decodes.
-- **A failure the GNN cannot repair.** Weight-three Z errors that cover half
-  of a weight-six stabilizer defeat BP, 100-iteration BP and GNN-BP on every
-  test shot, and BP-OSD on none; the bitwise training loss cannot teach the
-  network to break that tie.
-- **Decoder configuration matters.** On [[288,12,18]], BP schedule and OSD
-  post-processing alone change the logical error rate by about 47×.
-- **Per-qubit calibration is informative; a global noise scalar is not.**
-  Uniform rescaling of the channel LLRs cannot change min-sum BP's decisions,
-  whereas revealing true per-qubit error rates reduces BP-OSD's logical error
-  rate by 11–88% at code capacity and by 55% under circuit-level noise.
-- **Tracking drift needs no learning here.** In a fully specified synthetic
-  drift experiment, a stale per-qubit calibration loses its value as soon as
-  the rates move, and a simple frequency estimator of the rates beats a
-  learned GNN estimator on every stream at every volatility.
+![Paired block errors and time per batch for both deployments](results/v7/replication/comparison.png)
 
-## Repository layout
+See [the full study](analysis/v7/REPLICATION.md) for paired intervals, failure types, the local frequency control and hardware details.
 
-| Path | Contents |
+## Check the results
+
+From the repository root in a fresh Python environment, run the following for a read-only check. It needs no GPU or trained-model execution.
+
+```sh
+python -m pip install numpy==2.3.2
+python -B analysis/v7/verify_release.py
+```
+
+The [reproduction guide](analysis/v7/README.md) covers the manuscript build, tests, full GPU replay and timing. The [search protocol](analysis/v7/OPTUNA.md) explains how the two models were selected. [Stored outcomes](results/v7/replication) include the raw per-shot flags and timing logs.
+
+## Repository map
+
+| Directory | Contents |
 |---|---|
-| `paper/` | One folder per manuscript version (table above) |
-| `audit_*.py` | One script per experiment (table below) |
-| `make_tables.py` | Rebuilds every results table from the stored per-shot outcomes and checks it against the manuscript |
-| `reproduce_all.sh` | Re-runs every experiment, checks the tables and redraws the figures |
-| `results/` | Per-shot outcomes and JSON summaries for every table and figure, and the trained GNN checkpoints |
-| `data/` | Datasets of the headline experiment and the capacity test |
-| `gnn_pipeline/` | TannerGNN model, min-sum BP, failure criterion, data generation, DEM decoder. `train_unified.py`, `dataset.py`, `dem_dataset.py` and `monitoring.py` are the original training pipeline: no v5 result uses them, but they hold the training code of the FiLM and interleaved variants described (not evaluated) in Appendix A |
-| `astra_stim/` | Stim memory circuits and the biased / per-qubit circuit noise |
-| `codes/` | Bivariate bicycle code construction |
-| `figures/` | Figure scripts, the TikZ sources of the diagrams (`figures/diagrams/`) and `make_all_figures.sh` |
-| `docs/` | `REVISION_v5.md` (what changed for each review item) and `PROVENANCE.md` (where each number comes from) |
-| `tests/` | Unit tests |
+| [paper](paper) and [output/pdf](output/pdf) | Manuscript sources, earlier versions and current publication files |
+| [analysis/v7](analysis/v7) | Training, native inference, model selection, statistical checks and figures |
+| [analysis/v6](analysis/v6) | Earlier model, failure trajectories and calibration studies |
+| [gnn_pipeline](gnn_pipeline), [codes](codes), [astra_stim](astra_stim) | Graph models, BP, code construction and circuit simulation |
+| [data](data) and [results](results) | Inputs, model weights, validation grids and per-shot results |
+| [tests](tests) | CPU tests of the codes, decoders, loss functions, circuit and proposed variants |
 
-## Reproducing the paper
-
-Each script writes its results to `results/`, including the per-shot failure
-vectors. Run the commands from the repository root;
-[`reproduce_all.sh`](reproduce_all.sh) runs all of them in order and then
-checks every results table of the manuscript:
-
-```bash
-bash reproduce_all.sh --stored-checkpoints   # exact: evaluates the committed GNN checkpoints
-bash reproduce_all.sh                        # full: also retrains every GNN
-```
-
-With `--stored-checkpoints` every table is reproduced exactly. The full run
-also reproduces the drift estimators exactly, because they are trained with a
-single CPU thread. The five headline GNNs were trained with PyTorch's default
-multithreading, which is not bit-reproducible. Retraining them reproduces
-Tables 4–8 only up to seed-to-seed variation; in a clean-clone check it gave
-12.3% ± 0.7% against the paper's 12.5% ± 0.6% at p = 0.04, with every
-conclusion unchanged.
-
-| Paper item (v5) | Script | Results |
-|---|---|---|
-| Tables 2 and 4 (five GNN seeds) | [`audit_headline_v2.py`](audit_headline_v2.py) `--make_data --baselines --seed 0 ... --seed 4 --summary` | [`results/headline_v2/`](results/headline_v2/) |
-| Table 3, Fig. 3, invariance checks (Sec. 5.1–5.2) | [`audit_tables_v2.py`](audit_tables_v2.py) `bposd_configs`, `decomposition`, `invariance` | [`results/tables_v2/`](results/tables_v2/) |
-| Table 5 (X/Z components) | [`audit_components.py`](audit_components.py) | [`results/components/`](results/components/) |
-| Gradient audit, capacity test (Sec. 5.3) | [`audit_gradient.py`](audit_gradient.py), [`audit_capacity.py`](audit_capacity.py) | [`results/diagnostics/`](results/diagnostics/) |
-| Table 6, Fig. 4 (GNN+OSD vs. BP-OSD) | [`audit_tables_v2.py`](audit_tables_v2.py) `gnn_vs_bposd` | [`results/tables_v2/`](results/tables_v2/) |
-| Table 7 (paired failure sets) | [`audit_failure_sets.py`](audit_failure_sets.py) | [`results/failure_sets/`](results/failure_sets/) |
-| Table 8 (failure classes) | [`audit_mechanism.py`](audit_mechanism.py) | [`results/mechanism/`](results/mechanism/) |
-| Table 9, Fig. 5 (oracle gap) | [`audit_tables_v2.py`](audit_tables_v2.py) `oracle` | [`results/tables_v2/`](results/tables_v2/) |
-| Table 10, Fig. 6 (drift) | [`audit_drift.py`](audit_drift.py) `train`, `eval` | [`results/drift/`](results/drift/) |
-| Tables 11–12, Fig. 7 (circuit level) | [`audit_circuit_v2.py`](audit_circuit_v2.py) `--oracle` (two runs, see `reproduce_all.sh`) | [`results/circuit_v2/`](results/circuit_v2/) |
-| All results tables | [`make_tables.py`](make_tables.py) (`--check paper/v5/STAR_GNN_BB_v5.tex`) | — |
-| All figures | [`figures/make_all_figures.sh`](figures/make_all_figures.sh) | [`paper/v5/figures/`](paper/v5/figures/) |
-
-[`docs/PROVENANCE.md`](docs/PROVENANCE.md) maps every table, figure and
-in-text number to its script, stored output and code path.
-
-## Setup
-
-```bash
-python3.11 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-lock.txt   # exact versions used for the paper
-pytest tests                           # unit tests
-```
-
-The diagrams need `pdflatex` with TikZ. All experiments run on CPU.
+The root audit scripts, `make_tables.py`, `reproduce_all.sh` and `requirements-lock.txt` belong to the [original v5 workflow](https://github.com/kondshk/adaptive_gnn/tree/e0396c4dd794c89b9493cea9e2805ba5c4a7823f). The v7 guide identifies the scripts needed for each figure and table.
 
 ## Acknowledgments
 
-We thank Dr. Nithin Raveendran and the UArizona STAR Lab / QEC Labs for their
-guidance and support. The QEC 2026 poster was sponsored by Google Quantum AI.
-
-## Contact
-
-**Jothiradithya (Sai) Konduru** — sai.konduru10@gmail.com
-**Anish Chedalla** — anishchedalla@gmail.com
+We thank the University of Arizona STAR Lab and QEC Labs for their guidance and support. An earlier version was presented as a poster at QEC 2026 in Santa Barbara, sponsored by Google Quantum AI.

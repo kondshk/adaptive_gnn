@@ -18,5 +18,4 @@ previews in `figures/png` when Poppler's pdftoppm is on PATH.
 
 Figure 4 separates the markers horizontally. Figure 5 corresponds to
 Table 9(a) only. Figures 6 and 7 resample whole streams or profiles.
-No curve is smoothed. The worked calculation in response_figures is
-for the reviewer response only. The build uses the eight PDFs.
+No curve is smoothed. The build uses the eight PDFs.

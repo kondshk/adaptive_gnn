@@ -1,6 +1,6 @@
 # Fixed-rate inference and fresh paired evaluation
 
-These follow-ups use frozen weights. Phase B checks implementation costs. Phase C measures logical error at eight nominal rates on [[72,12,6]] under the original independent component channel with bias 20. The optional review copy keeps the original five-seed paper results and adds only the new comparison of those same models and standard baselines.
+These follow-ups use frozen weights. Phase B checks implementation costs. Phase C measures logical error at eight nominal rates on [[72,12,6]] under the original independent component channel with bias 20.
 
 ## Findings
 
