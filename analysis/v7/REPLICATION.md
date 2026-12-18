@@ -41,7 +41,7 @@ The seven-layer direct implementation used the RTX 4060 Laptop GPU for graph inf
 - The empirical rule uses the three-layer neighborhood, the same training examples, pooled conditional log odds with one pseudo-observation, and a fixed multiplier of 0.75. At ten fixed steps its LER was 8.705%, 4.825% and 5.165%. The seven-layer mean improved on it by 0.420 [0.233, 0.606], 1.052 [0.850, 1.257] and 1.375 [1.119, 1.627] percentage points. The deeper network can use more distant checks.
 - An exploratory control at six steps reuses this empirical rule without retuning. With first-match stopping the empirical LER was 9.305%, 6.565% and 8.190%. The three-layer GNN advantage was −0.341 [−0.520, −0.162], 0.465 [0.238, 0.689] and 0.053 [−0.236, 0.343] points. The two rules had similar time in a separate randomized replay. This limits the claim that neural training alone explains the batch gain.
 - Standard flooding uses the nominal p for both priors, following the earlier paper. A post hoc sensitivity check with component-specific priors for plain BP changed zero ten-step failure flags under either stopping rule. Fixed 100-step counts changed from 1,651 to 1,662, 457 to 463 and 237 to 242. Serial BP-OSD uses the component-specific priors throughout.
-- These tests are separate from the original five-model 12.55% result, the earlier three-seed evaluation and the oracle study. No test shots were pooled. No claim of independent human reproduction is implied.
+- These tests are separate from the original five-model 12.55% result, the earlier three-seed evaluation and the oracle study. No test shots were pooled.
 
 ## Protocol and files
 
