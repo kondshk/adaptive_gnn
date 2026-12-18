@@ -1,0 +1,42 @@
+{
+  "winner": {
+    "trial": "t025",
+    "depth": 7,
+    "width": 16,
+    "steps": 15,
+    "scale": 1.125,
+    "failures": 347
+  },
+  "fast": {
+    "trial": "t001",
+    "depth": 3,
+    "width": 16,
+    "steps": 6,
+    "scale": 1.0,
+    "failures": 415
+  },
+  "shallow": {
+    "trial": "t006",
+    "depth": 3,
+    "width": 8,
+    "steps": 10,
+    "scale": 1.0,
+    "failures": 384
+  },
+  "depth5": {
+    "trial": "t000",
+    "depth": 5,
+    "width": 32,
+    "steps": 15,
+    "scale": 1.125,
+    "failures": 367
+  },
+  "depth7": {
+    "trial": "t025",
+    "depth": 7,
+    "width": 16,
+    "steps": 15,
+    "scale": 1.125,
+    "failures": 347
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "torch": "2.6.0+cu124",
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "seed": 0,
+  "epochs": 20,
+  "selection": "First minimum on val_p04. A4 takes minimum over A1 to A3 with ties in order.",
+  "a4_source": "pre_z",
+  "configs": {
+    "pre_shared": {
+      "target": "pre",
+      "two": false,
+      "split": false,
+      "z_only": false,
+      "reduced": false
+    },
+    "pre_z": {
+      "target": "pre",
+      "two": false,
+      "split": false,
+      "z_only": true,
+      "reduced": false
+    },
+    "post_z": {
+      "target": "post_z",
+      "two": false,
+      "split": false,
+      "z_only": true,
+      "reduced": false
+    },
+    "coset_z": {
+      "target": "coset_z",
+      "two": false,
+      "split": false,
+      "z_only": true,
+      "reduced": false
+    },
+    "small_pre_z": {
+      "target": "pre",
+      "two": false,
+      "split": false,
+      "z_only": true,
+      "reduced": true
+    },
+    "joint_two": {
+      "target": "joint",
+      "two": true,
+      "split": false,
+      "z_only": false,
+      "reduced": false
+    }
+  },
+  "input_sha256": {
+    "train_p02.npz": "82b3dcc70343ba55e0e51cfc95a0ff94e89907b2c9a9b82752d83b9cd14d6681",
+    "train_p03.npz": "42422b4931ae5d59daceec34815e5db742ddc5283c33e71bae0da4bca83887bf",
+    "val_p04.npz": "8f31300e883f8a2b725a2734ea60252b8557d9efa53ea77a7fb303c2db0e7a52"
+  }
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "code": "288_12_18",
+    "seed": 41000000,
+    "shots": 2500,
+    "historical_seed": 5402000,
+    "historical_shots": 12500
+  },
+  {
+    "code": "288_12_18",
+    "seed": 41000013,
+    "shots": 2500,
+    "historical_seed": 5402000,
+    "historical_shots": 12500
+  },
+  {
+    "code": "144_12_12",
+    "seed": 42000000,
+    "shots": 2500,
+    "historical_seed": 5302000,
+    "historical_shots": 12500
+  },
+  {
+    "code": "144_12_12",
+    "seed": 42000013,
+    "shots": 2500,
+    "historical_seed": 5302000,
+    "historical_shots": 12500
+  },
+  {
+    "code": "72_12_6",
+    "seed": 43000000,
+    "shots": 2500,
+    "historical_seed": 5002000,
+    "historical_shots": 12500
+  },
+  {
+    "code": "72_12_6",
+    "seed": 43000013,
+    "shots": 2500,
+    "historical_seed": 5002000,
+    "historical_shots": 12500
+  }
+]

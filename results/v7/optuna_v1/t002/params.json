@@ -1,0 +1,8 @@
+{
+  "depth": 7,
+  "width": 32,
+  "loss": "focal",
+  "lr": 0.002,
+  "decay": 0.0001,
+  "gamma": 2.0
+}

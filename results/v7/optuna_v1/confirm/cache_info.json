@@ -1,0 +1,20 @@
+{
+  "weight": 5,
+  "entries": 153691,
+  "value_bytes": 44263008,
+  "index_bytes": 2414360,
+  "staged_bytes": 3517472,
+  "build_s": 17.77415669999027,
+  "trial": "t025",
+  "label": "winner",
+  "steps": 15,
+  "scale": 1.125,
+  "stage_setup_s": 0.09743439999874681,
+  "shots": 20000,
+  "hits": 18959,
+  "max_abs_diff": 1.049041748046875e-05,
+  "hard_diff": 0,
+  "hybrid_failures": 1617,
+  "direct_failures": 1617,
+  "different_from_study": 0
+}

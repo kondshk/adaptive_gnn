@@ -1,0 +1,9 @@
+model,shots,repairs,late_repairs,late_baseline,triples,failed_triples
+fixed_BP_10,20000,0,0,1004,54,54
+fixed_BP_100,20000,455,432,1004,54,54
+OSD,20000,853,444,1004,54,0
+fixed_deep0_10,20000,512,335,1004,54,54
+fixed_deep1_10,20000,479,309,1004,54,54
+fixed_deep2_10,20000,472,315,1004,54,54
+fixed_deep3_10,20000,528,334,1004,54,54
+fixed_deep4_10,20000,479,323,1004,54,54

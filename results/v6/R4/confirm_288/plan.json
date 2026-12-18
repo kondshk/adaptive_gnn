@@ -1,0 +1,57 @@
+{
+  "params": {
+    "p": 0.04,
+    "sigma": 1.0,
+    "eta": 20.0,
+    "anchor": "mean",
+    "cap": 0.5,
+    "block_size": 2500
+  },
+  "plan": {
+    "288_12_18": [
+      51000000,
+      10000000
+    ]
+  },
+  "workers": 12,
+  "decoder": {
+    "bp_method": "ms",
+    "ms_scaling_factor": 0.8,
+    "schedule": "serial",
+    "max_iter": 100,
+    "osd": {
+      "osd_method": "osd_cs",
+      "osd_order": 10
+    }
+  },
+  "source_hashes": {
+    "audit_tables_v2.py": "8106308220e168b3f08ac7254827f03bcf8826acfafc851ea556f76b8b0c4f0e",
+    "gnn_pipeline/decoding_failure.py": "c23e2d1331a6155fb37cda20ff266e8d4f4eeb57ebc9636127147a54adabb82d",
+    "codes/code_registry.py": "423f2ba82fb99d6db60bbda4c62bb3650770c8ac28b9f0eab50c145892e91041",
+    "codes/codes_q.py": "7af06cf8c7b684f1525bc1c0b441c533787d5c0f9cda3ac8d6394739d7cedf30",
+    "codes/utils.py": "e789f3c2c7e51e272ef514dd24d3edd918845e16519d05efded42238ae8a65fd"
+  },
+  "runner": "fe79f03e4436849e9ced2896e424e6325600f34cdbc7c2b4a7722b4067dcdda7",
+  "packages": {
+    "numpy": "2.3.2",
+    "scipy": "1.16.1",
+    "ldpc": "2.4.1"
+  },
+  "python": "3.13.5",
+  "rows": [
+    "mean",
+    "oracle"
+  ],
+  "field_seed_offset": 7777777,
+  "confirmation_script": "9f615043eff5b400213a9ef19a9b8be5d6ad3f50617c01497ec8d7a917d5916e",
+  "benchmark_script": "5a7613682567e9691c7e98833b35c4819b481fc725c89234919470f9faa26c6b",
+  "batch": 100,
+  "control_indices": [
+    0,
+    499,
+    2001,
+    3999
+  ],
+  "primary": "Independent 10M only for 288. Keep 50k on 72 and 200k on 144. Separate descriptive 13M pool.",
+  "excluded": "Pilot, original v5 and first 3M on 288 excluded from primary 288 estimate."
+}

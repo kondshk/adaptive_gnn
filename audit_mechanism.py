@@ -4,15 +4,16 @@
 On the headline test sets, flooding min-sum BP (scaling 0.8, messages clamped
 to +-20, exactly as gnn_pipeline.bp_decoder.MinSumBPDecoder) is traced for
 100 iterations on the Z component, with and without the GNN correction (five
-headline checkpoints). The X component is left out: BP has no X-component
-failures on these sets (results/components/).
+headline checkpoints). This historical diagnostic labels Z only. BP-10 has
+no X failures at 4% and one joint X/Z failure at 6%. For block repairs see
+analysis/v6/R1 (both CSS components).
 
 Per shot and decoder, from the hard decisions zhat(t), t = 1..100:
   converged-wrong   H_x zhat(10) = s_x but zhat(10) + e_z is a logical operator
   transient         syndrome not reproduced at t = 10 but reproduced at some t < 10
   slow              not reproduced at any t <= 10, reproduced at some 10 < t <= 100
   oscillating       never reproduced in 100 iterations, and zhat(t) changes in at
-                    least 10 of the last 50 iterations
+                    least 10 of the final 49 transitions
   stuck             never reproduced in 100 iterations, otherwise
 A failure of the paper's 10-iteration decoder is any of the first four classes
 plus 'stuck' (the decoder returns zhat(10)); per-shot early stopping (return

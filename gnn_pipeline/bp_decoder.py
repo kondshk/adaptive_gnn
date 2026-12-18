@@ -141,13 +141,20 @@ class MinSumBPDecoder(nn.Module):
         syndrome: torch.Tensor,
         channel_llr: torch.Tensor,
         max_iter: Optional[int] = None,
-    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        *,
+        return_llr: bool = False,
+        fixed_steps: bool = False,
+        offset: int = 0,
+    ) -> Tuple[torch.Tensor, ...]:
         """Run min-sum BP decoding.
 
         Args:
             syndrome:    (batch, m) float -- syndrome bits (0 or 1)
             channel_llr: (batch, n) float -- per-qubit channel LLR
             max_iter:    override max iterations
+            return_llr:  append posterior LLRs before sigmoid saturation
+            fixed_steps: disable convergence-based early exit
+            offset:      first neural weight index after a message restart
 
         Returns:
             marginals:     (batch, n) float -- soft error probabilities in [0, 1]
@@ -164,7 +171,10 @@ class MinSumBPDecoder(nn.Module):
         # Initialize messages: check-to-var (CTV) = 0
         ctv = torch.zeros(B, self.num_edges, device=device)
 
-        for it in range(iters):
+        if offset < 0 or (self.neural_bp and offset and offset + iters > self.max_iter):
+            raise ValueError("Invalid neural BP weight range")
+        for step in range(iters):
+            it = offset + step
             # --- Variable-to-check (VTC) ---
             # mu_{v->c} = channel_llr[v] + sum_{c' != c} ctv[c'->v]
             # Compute total incoming CTV per variable
@@ -234,7 +244,7 @@ class MinSumBPDecoder(nn.Module):
             # In training mode: check every 3 iterations (gradient-aware);
             #   breaking early is safe because the gradient graph through the
             #   converged iterations is still intact and provides correct signal.
-            if it < iters - 1:
+            if not fixed_steps and step < iters - 1:
                 check_now = (not self.training) or (it > 0 and it % 3 == 0)
                 if check_now:
                     with torch.no_grad():
@@ -261,6 +271,8 @@ class MinSumBPDecoder(nn.Module):
         syndrome_hat = torch.fmod(torch.round(hd_float @ self.pcm_dense.t()), 2.0)  # (B, m)
         converged = (syndrome_hat - syndrome).abs().sum(dim=1) < 0.5  # (B,)
 
+        if return_llr:
+            return marginals, hard_decision, converged, total_llr
         return marginals, hard_decision, converged
 
     def forward_stages(

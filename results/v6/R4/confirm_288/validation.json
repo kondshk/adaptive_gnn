@@ -1,0 +1,33 @@
+{
+  "confirmation_shots": 10000000,
+  "blocks": 4000,
+  "shards": 40,
+  "matched_reference_shots": 10000,
+  "seed_range": [
+    51000000,
+    51003999
+  ],
+  "timing": {
+    "shard": 39,
+    "run_shots": 10000000,
+    "seconds": 1006.097,
+    "shots_per_second": 9939,
+    "sha256": "224fd2822ad8fb332ed11c3f88208ab319cd1b0f7d5fa78146c9439fea7bd8e5"
+  },
+  "joint_counts": [
+    9996923,
+    101,
+    2874,
+    102
+  ],
+  "joint_order": [
+    "neither",
+    "oracle only",
+    "mean only",
+    "both"
+  ],
+  "earlier_file_sha256": "b70c4c18d5bb509f46514a51623492de1610d1648fc02cd90a449721a33edc06",
+  "confirmation_sha256": "0c830ca5d9ab1fa498aefd24c7631736eef3406d6111d6186ffc425efc63f65a",
+  "summary_sha256": "4aedf705ca46b46aedeb5e7c42d90d63cf613a60e4788cce895c84f0f6dfc177",
+  "score_script_sha256": "9f27d8930659b0d3e239f11861bed6bd6b791483eba36a2abf58646f191147f9"
+}

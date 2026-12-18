@@ -1,0 +1,14 @@
+{
+  "cpu": "Intel(R) Core(TM) Ultra 9 185H",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "system": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.5",
+  "torch": "2.6.0+cu124",
+  "cuda": "12.4",
+  "ldpc": "2.4.1",
+  "threads": 2,
+  "setup_s": {
+    "fast": 0.02357470001152251,
+    "shallow": 0.02265169999736827
+  }
+}

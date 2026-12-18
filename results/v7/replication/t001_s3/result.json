@@ -1,0 +1,10 @@
+{
+  "seed": 3,
+  "parameters": 7793,
+  "epochs": 20,
+  "best_epoch": 7,
+  "bp10_raw": 390,
+  "train_validation_s": 55.04075970000122,
+  "pruned": false,
+  "sha256": "789a8681d0bd1b2baa9c46a315635c718e1b3d633dc0958b3c91724f4780de69"
+}

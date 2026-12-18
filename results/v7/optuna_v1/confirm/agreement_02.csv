@@ -1,0 +1,5 @@
+rate,label,max_prior_diff,different_vectors,different_flags
+2,fast_s0,2.86102294921875e-06,0,0
+2,fast_s1,2.384185791015625e-06,0,0
+2,fast_s2,2.6226043701171875e-06,0,0
+2,shallow_s0,5.7220458984375e-06,0,0

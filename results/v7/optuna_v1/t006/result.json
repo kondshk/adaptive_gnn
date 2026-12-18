@@ -1,0 +1,18 @@
+{
+  "seed": 0,
+  "parameters": 2105,
+  "epochs": 20,
+  "best_epoch": 3,
+  "bp10_raw": 384,
+  "train_validation_s": 46.25434480000695,
+  "pruned": false,
+  "scale": 0.875,
+  "steps": 15,
+  "failures": 373,
+  "implementation": "table",
+  "setup_s": 0.01918180000211578,
+  "cpu_1_s": 3.4900003811344504e-05,
+  "cpu_64_s": 0.0006710000016028062,
+  "seconds": 49.916287999993074,
+  "sha256": "270158c7f57fb0096ce960d65a4c32b9e8630b8b53ef62701ff02d3dcbcb2598"
+}

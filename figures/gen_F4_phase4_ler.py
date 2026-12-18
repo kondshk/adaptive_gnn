@@ -11,6 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import json
+import os
 from pathlib import Path
 
 # --- Data: results/tables_v2/gnn_vs_bposd.json (audit_tables_v2.py gnn_vs_bposd) ---
@@ -72,25 +73,27 @@ plt.rcParams.update({
 
 fig, ax = plt.subplots(figsize=(3.3, 3.3))
 
-ax.errorbar(ps, bp_osd_ler, yerr=bp_ci,
-            fmt="o-", color="#0055D4", capsize=3, capthick=0.8,
+# v6 separates nearly coincident data markers horizontally.
+shift = 0.0008 if os.environ.get("PAPER_V6") else 0.
+ax.errorbar(ps-shift, bp_osd_ler, yerr=bp_ci,
+            fmt="o" if shift else "o-", color="#0055D4", capsize=3, capthick=0.8,
             linewidth=1.4, markersize=5.5,
             markeredgewidth=0.6, markeredgecolor="white",
             label="Serial BP-OSD", zorder=5)
-ax.errorbar(ps, gnn_osd_ler, yerr=gnn_ci,
-            fmt="s-", color="#E69F00", capsize=3, capthick=0.8,
+ax.errorbar(ps+shift, gnn_osd_ler, yerr=gnn_ci,
+            fmt="s" if shift else "s-", color="#E69F00", capsize=3, capthick=0.8,
             linewidth=1.4, markersize=5.5,
             markeredgewidth=0.6, markeredgecolor="white",
             label="GNN + OSD", zorder=5)
 
 # Red × at statistically-worse points
-ax.scatter(ps[worse_mask], gnn_osd_ler[worse_mask],
+ax.scatter(ps[worse_mask]+shift, gnn_osd_ler[worse_mask],
            marker="x", color="#B03030", s=80, linewidths=2.2, zorder=8)
 
 ax.set_yscale("log")
 ax.set_ylim(2e-3, 4e-1)
 ax.set_xlim(0.014, 0.057)
-ax.set_xlabel(r"Physical error rate $p$")
+ax.set_xlabel(r"Nominal error rate $p$" if shift else r"Physical error rate $p$")
 ax.set_ylabel("Logical error rate")
 ax.set_title(rf"$[\![72,12,6]\!]$, $\eta=20$, serial BP-OSD, {n // 1000}k shots, {len(_res['checkpoints'])} seeds", pad=4)
 
@@ -101,8 +104,8 @@ ax.legend(loc="upper left", handlelength=1.5, handletextpad=0.4)
 # (below the two × marks, to the right) — far from the upper-left legend.
 ax.annotate(
     r"$\times$ = every seed worse" "\n" r"(McNemar, Holm-adjusted $p<0.05$)",
-    xy=(ps[worse_mask][-1], gnn_osd_ler[worse_mask][-1]),
-    xytext=(0.047, 0.0055),
+    xy=(ps[worse_mask][-1]+shift, gnn_osd_ler[worse_mask][-1]),
+    xytext=(0.041 if shift else 0.047, 0.0055),
     fontsize=7,
     color="#B03030",
     ha="center",

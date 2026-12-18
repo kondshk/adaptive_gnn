@@ -1,13 +1,12 @@
 # Manuscript versions
 
-Each version of the paper has its own folder with the PDF, its LaTeX source,
-the bibliography and the figures.
+Each manuscript directory keeps its LaTeX source, bibliography, figures and PDF.
 
 | Folder | Version | Date | Pages | What it is |
 |---|---|---|---|---|
 | [`reviewed/`](reviewed/) | Reviewed draft | 3 Oct 2026 | 14 | The draft reviewed in the October 2026 review memo. The memo's section, table and figure numbers refer to it. |
 | [`v5/`](v5/) | v5 | 16 Oct 2026 | 19 | The revision that answers every item of that memo. |
-| `v6/` | v6 | — | — | Final draft (to be added). On the `review-figures` branch it holds the figures for it; see `v6/FIGURES_FOR_PAPER.md`. |
+| [v6/](v6/) | v6 | 16 Dec 2026 | 18 | Author review draft with paired traces and fixed-rate calibration follow-up. [Build and verification](v6/README.md) |
 
 ## `reviewed/`
 

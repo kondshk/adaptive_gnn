@@ -1,0 +1,1808 @@
+\documentclass[a4paper,twocolumn,11pt,nopdfoutputerror]{quantumarticle}
+\ifdefined\pdfgentounicode
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{braket}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[ruled,vlined]{algorithm2e}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{caption}
+
+% ---------- macros ----------
+\DeclareMathOperator{\Tr}{Tr}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Pauli}{\mathcal{P}}
+\newcommand{\synd}{\mathbf{s}}
+\newcommand{\err}{\mathbf{e}}
+\newcommand{\ehat}{\hat{\mathbf{e}}}
+\newcommand{\llr}{\Lambda}
+\newcommand{\Hmat}{\mathbf{H}}
+\newcommand{\Gmat}{\mathbf{G}}
+\newcommand{\Wmat}{\mathbf{W}}
+\newcommand{\bvec}[1]{\mathbf{#1}}
+\newcommand{\phat}{\hat{p}}
+\newcommand{\concat}{\,\|\,}
+\newcommand{\code}[3]{\ensuremath{[\![#1,#2,#3]\!]}}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+% Expand raw row fragments inside booktabs alignments.
+\makeatletter
+\let\rowinput\@@input
+\makeatother
+\graphicspath{{./figures/}{./}}
+\DeclareGraphicsExtensions{.pdf,.png,.jpg}
+
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,citecolor=blue,linkcolor=blue,urlcolor=blue}
+
+% ============================================================
+%  TITLE
+% ============================================================
+\title{GNN-Assisted Belief Propagation for Bivariate Bicycle Codes}
+
+\author{Jothiradithya Sai Konduru}
+\affiliation{Paradise Valley High School, Phoenix, AZ, USA}
+
+\author{Anish Chedalla}
+\affiliation{Paradise Valley High School, Phoenix, AZ, USA}
+
+\author{Nithin Raveendran}
+\affiliation{Department of Electrical and Computer Engineering,
+             University of Arizona, Tucson, AZ, USA}
+\email{nithin@arizona.edu}
+
+\begin{document}
+\maketitle
+\normalfont
+\raggedbottom
+\renewcommand{\dbltopfraction}{0.94}
+\renewcommand{\textfraction}{0.06}
+
+% ============================================================
+%  ABSTRACT
+% ============================================================
+\begin{abstract}
+Can a graph neural network (GNN) improve belief propagation (BP)
+on codes larger than its training code? We learn per-qubit priors
+from the syndrome and run flooding BP once with these priors.
+At nominal error rate $p=0.04$ and $Z$ bias 20, a seven-layer GNN
+trained on $\code{72}{12}{6}$ reduces block logical error at ten BP
+iterations by 21.3\% on that code and by 48.8\% and 62.1\% on
+$\code{144}{12}{12}$ and $\code{288}{12}{18}$ without retraining.
+Direct inference costs more time than plain BP. We then exploit
+the local structure of a three-layer GNN to tabulate its outputs.
+With both decoders stopping at syndrome agreement, the tabulated
+model with a six-iteration cap improves accuracy over BP capped
+at ten and cuts median CPU time per 64 shots by 7.7--19.4\%.
+Single-shot gains are inconsistent. Serial BP with ordered-statistics
+decoding achieves the lowest error rates.
+\end{abstract}
+
+\section{Introduction}
+
+A decoder with a short iteration budget can fail even when a few
+more rounds of message passing would recover the error. We ask
+whether a graph neural network (GNN) can give belief propagation
+(BP) a better starting point. Each qubit receives a learned adjustment
+to its channel log-likelihood ratio (LLR). The BP equations and
+Tanner graph then stay fixed. This separates two questions. Does the
+learned prior lower the failure rate at a given iteration budget? Can
+we evaluate it cheaply enough to save time overall?
+
+Bivariate bicycle (BB) codes provide a useful test. They encode
+multiple logical qubits with weight-six checks and support
+low-degree syndrome-extraction circuits~\cite{Bravyi2024Memory}.
+Proposed fault-tolerant architectures motivate studying these
+codes at finite lengths~\cite{IBMRoadmap2025,Yoder2025TourDeGross}.
+We train on $\code{72}{12}{6}$ and apply the same weights to
+Gross ($\code{144}{12}{12}$) and two-Gross ($\code{288}{12}{18}$).
+Their local degrees agree even though their lengths and distances
+differ. A local rule learned on the smallest code can therefore
+be evaluated on every qubit of the larger codes.
+
+\subsection{Related work}\label{sec:related}
+
+Quantum Tanner graphs combine short cycles with degeneracy, and both
+cause non-convergence and finite-length error floors in
+BP~\cite{MacKay2004Sparse,Poulin2008Iterative,Roffe2020Landscape}.
+Raveendran and Vasi\'c~\cite{Raveendran2021Trapping} characterize
+quantum trapping sets for syndrome-based iterative decoding. Their
+analysis includes symmetric stabilizers, where equivalent corrections can
+compete during message passing. Other methods exploit degeneracy within
+BP~\cite{Kuo2022Degeneracy}.
+
+Several families of methods repair such failures, with different latency
+and complexity trade-offs. OSD post-processing~\cite{Fossorier1995OSD,Panteleev2021QLDPC,Roffe2020Landscape}
+is a common reference. Alternatives include stabilizer
+inactivation~\cite{duCrest2022Inactivation},
+check-agnosia~\cite{duCrest2024CheckAgnosia}, localized statistics
+decoding~\cite{Hillmann2025LSD}, syndrome-based linear
+programming~\cite{Javed2026LP}, collective bit
+flipping~\cite{Chytas2025Collective}, and trapping-set-aware iterative
+decoders of linear complexity~\cite{Pradhan2026Linear}. For BB codes, recent work on real-time decoding includes
+Relay-BP~\cite{Muller2025Relay},
+graph rewiring with ensembles of normalized min-sum
+decoders~\cite{Maan2026Correlated}, diversity and ensemble
+methods~\cite{GarciaHerrero2026Diversity}, ambiguity
+clustering~\cite{Wolanski2024Ambiguity}, and hardware implementations of
+BP-OSD~\cite{Bascones2025FPGA}.
+
+Learned decoders either modify BP messages or take over part of the
+inference. Neural BP with a degeneracy-aware loss~\cite{Liu2019Neural},
+GNN stages interleaved with BP~\cite{Gong2024GNN}, learned message
+passing~\cite{Maan2025MLBP}, circuit-level neural decoders for BB
+codes~\cite{Blue2026MLBB}, and calibration-conditioned
+decoders~\cite{Stein2026FiLM} report both strong gains and limits in
+scaling and transfer. Our setting is closest to that of
+Gong et al.~\cite{Gong2024GNN}, who place GNN layers between
+BP stages, and Maan and Paler~\cite{Maan2025MLBP}, who learn
+a Tanner-graph decoder. We learn a single adjustment before the
+first BP iteration. A related implementation idea comes from
+classical LDPC decoding, where Xiao et al.~\cite{XiaoFAID}
+derive finite-alphabet update tables from neural networks.
+
+\subsection{Contributions}\label{sec:contributions}
+
+\paragraph{Accuracy and transfer.}
+At ten BP iterations the seven-layer model lowers the mean block
+logical error rate (LER) from 10.530\% to 8.285\% on the training
+code and from 9.990\% to 3.790\% on two-Gross at $p=0.04$.
+We trace which failures change and examine symmetric configurations
+motivated by Raveendran and Vasi\'c~\cite{Raveendran2021Trapping}
+(Sec.~\ref{sec:transfer}).
+
+\paragraph{Cost of the learned prior.}
+After measuring the cost of direct inference, we derive a
+30{,}856-entry table for a smaller GNN. It transfers across all
+three graphs. We time both CSS components with identical stopping
+rules and compare learned values with empirical frequencies on
+the same local patterns (Sec.~\ref{sec:lookup}).
+
+\paragraph{Limits of the gain.}
+We use an earlier model to examine transfer to serial BP with
+ordered-statistics decoding (BP-OSD). We also test how much
+the decoder gains from knowing per-qubit error rates under
+heterogeneous noise (Secs.~\ref{sec:mismatch} and~\ref{sec:oraclegap}).
+These comparisons distinguish information extracted from a syndrome
+from information supplied by calibration.
+
+\section{Background}\label{sec:background}
+
+\subsection{CSS codes and bivariate bicycle construction}
+
+A CSS code~\cite{Calderbank1996Good,Steane1996Error} is defined by
+matrices $\Hmat_x, \Hmat_z \in \F_2^{m \times n}$ with
+$\Hmat_x \Hmat_z^\top = \mathbf{0}$. The syndrome of an error
+$(e_x, e_z)$ decomposes as
+$s_x = \Hmat_x e_z$,
+$s_z = \Hmat_z e_x$
+over $\F_2$, so $X$- and $Z$-type errors are decoded independently.
+This CSS independence is structurally important for the results
+of Sec.~\ref{sec:invariance}.
+
+Bivariate bicycle codes~\cite{Bravyi2024Memory} are constructed
+over the group algebra $\F_2[x,y]/(x^\ell-1,\,y^m-1)$. Polynomials
+$A(x,y)$ and $B(x,y)$ yield the following block matrices.
+\begin{equation}
+\Hmat_x = [\mathbf{A} \mid \mathbf{B}], \qquad
+\Hmat_z = [\mathbf{B}^\top \mid \mathbf{A}^\top].
+\label{eq:bb}
+\end{equation}
+We study three codes (Table~\ref{tab:codes}).
+
+\begin{table*}[!tp]
+\centering
+\caption{Bivariate bicycle codes studied in this work, with
+         generator polynomials from Ref.~\cite{Bravyi2024Memory}.
+         $\Hmat_x$ and $\Hmat_z$ follow Eq.~\eqref{eq:bb} over
+         $\F_2[x,y]/(x^\ell-1,\,y^m-1)$. We use Gross and two-Gross
+         for the two larger codes~\cite{Yoder2025TourDeGross}.}
+\label{tab:codes}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+Code & Name & $n$ & $k$ & $d$ & Rate & $\ell$ & $m$ & $A(x,y)$ & $B(x,y)$ \\
+\midrule
+$\code{72}{12}{6}$   & ---       &  72 & 12 &  6 & 1/6  &  6 &  6 & $x^3+y+y^2$   & $y^3+x+x^2$ \\
+$\code{144}{12}{12}$ & Gross     & 144 & 12 & 12 & 1/12 & 12 &  6 & $x^3+y+y^2$   & $y^3+x+x^2$ \\
+$\code{288}{12}{18}$ & two-Gross & 288 & 12 & 18 & 1/24 & 12 & 12 & $x^3+y^2+y^7$ & $y^3+x+x^2$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Belief propagation and its failure modes}\label{sec:bp}
+
+Min-sum BP on a CSS Tanner graph iterates variable-to-check and
+check-to-variable messages for $T$ steps. For a check $c_j$ with measured
+syndrome bit $s_j$ and a neighboring variable $v_i$,
+\begin{align}
+\mu_{v_i \to c_j}^{(t)}
+&= \llr_i + \!\!\sum_{j' \in \mathcal{N}(i)\setminus j}\!\!
+\mu_{c_{j'} \to v_i}^{(t-1)},
+\label{eq:vtc}\\
+\mu_{c_j \to v_i}^{(t)}
+&= (-1)^{s_j}
+\!\!\prod_{i' \in \mathcal{N}(j)\setminus i}\!\!
+\mathrm{sgn}\!\left(\mu_{v_{i'}\to c_j}^{(t)}\right) \notag\\
+&\quad \times
+\!\!\min_{i'\in\mathcal{N}(j)\setminus i}\!\!
+\left|\mu_{v_{i'}\to c_j}^{(t)}\right|.
+\label{eq:ctv}
+\end{align}
+These equations give the unnormalized update. Our normalized min-sum
+decoder multiplies the check message in Eq.~\eqref{eq:ctv} by 0.8.
+In flooding BP each half-step updates all messages in parallel. A
+serial schedule reuses newly computed messages within the same sweep.
+The PyTorch decoder clips variable-to-check messages to $[-20,20]$.
+CSS decoding separates the $X$ and $Z$ components, processing each with
+its respective parity-check matrix. Under the noise model of
+Sec.~\ref{sec:noise} the matched channel LLRs are
+$\llr_{z,i} = \ln\bigl((1-p_z)/p_z\bigr)$ for $Z$ errors and
+$\llr_{x,i} = \ln\bigl((1-p_x)/p_x\bigr)$ for $X$ errors. At $p=0.04$ and
+$\eta=20$, $p_z=0.0381$, $p_x=0.0019$ and
+$\llr_{x}/\llr_{z}=6.26/3.23\approx1.94$. Each experiment below states
+which prior every decoder receives.
+
+The Tanner graphs of the finite-length BB codes considered here contain
+many short cycles. Message reuse around these cycles creates statistical
+dependencies that are absent on a tree and can lead BP to oscillate,
+converge to a syndrome-inconsistent estimate, or converge to the wrong
+logical class. We therefore treat short-cycle structure as a finite-length
+decoder mechanism to be measured, rather than attributing every cycle
+directly to the CSS orthogonality condition. Post-processing methods
+including ordered-statistics decoding (OSD)~\cite{Fossorier1995OSD}
+recover many such failures but add $O(n^3)$ worst-case complexity.
+As shown in Sec.~\ref{sec:baseline}, the BP schedule, update rule, budget and OSD settings can
+change LER by more than two orders of magnitude on the same code. We
+therefore report these settings explicitly in the comparisons below.
+
+\subsection{Noise models}\label{sec:noise}
+
+We use a $Z$-biased CSS component-noise model with $\eta = 20$ and rates
+\begin{equation}
+p_z = \frac{p\eta}{\eta+1}, \qquad p_x = \frac{p}{\eta+1}.
+\label{eq:bias}
+\end{equation}
+Each data qubit independently suffers a $Z$ flip with probability $p_z$
+and, independently, an $X$ flip with probability $p_x$. Coincident
+flips give $Y$ with probability $p_xp_z$. Thus $p=p_x+p_z$ is nominal,
+and the probability of a nonidentity Pauli is $p-p_xp_z$.
+The two syndromes are $s_x=\Hmat_x e_z$ and $s_z=\Hmat_z e_x$.
+Two kinds of temporal variation appear, both motivated by fluctuating
+two-level systems~\cite{Klimov2018,Carroll2022}. The GNN training data
+modulate the global rate sinusoidally, $p(t) = p_0 + A\sin(2\pi t/T)$
+(Sec.~\ref{sec:training}), and the drift experiment of
+Sec.~\ref{sec:drift} lets the rate of each qubit follow its own
+Ornstein--Uhlenbeck process. Which noise parameters a decoder sees is
+stated with each experiment.
+
+% ============================================================
+%  III. THE ADAPTIVEBP FRAMEWORK
+% ============================================================
+\section{Learning a prior for BP}\label{sec:methods}
+
+We evaluate one GNN pass followed by two independent BP decodes.
+Our initial model used both check families and shared one learned
+correction between the two components. In that experiment, nearly all
+plain BP failures involved $Z$ errors (Sec.~\ref{sec:gnn_positive}).
+We therefore trained new models on the subgraph of data qubits and
+$X$ checks, which detect $Z$ errors. These models adjust only the $Z$
+prior. We evaluated them on fresh shots. Appendix~\ref{app:variants}
+describes two unevaluated extensions.
+
+\subsection{TannerGNN}\label{sec:tannergnn}
+
+Each data node receives $[\ell,1,0,0]$, where
+$\ell=\ln((1-p)/p)$ uses the nominal rate of that shot.
+An $X$ check receives $[s_j,0,1,0]$ with syndrome bit $s_j$.
+The initial full graph also includes $Z$ checks with
+$[s_j,0,0,1]$. We use the instantaneous $p(t)$ during training
+and the fixed $p$ of each test set. We initialize both BP components
+from $\ell$ unless stated otherwise.
+
+An affine map, layer normalization and ReLU project the features to
+hidden states of width 16 for the reduced graph or 32 for the full
+graph. In each synchronous layer an edge's check family $\tau$
+selects the message network. With sender $j$ and receiver $i$,
+\begin{align}
+ m_i &= \sum_{j\in\mathcal N(i)}
+       \mathrm{MLP}_{\tau(i,j)}([h_j,h_i]), \label{eq:msg}\\
+ u_i &= \mathrm{GRU}(m_i,h_i), \label{eq:gru}\\
+ h_i' &= \mathrm{LayerNorm}(u_i+h_i). \nonumber
+\end{align}
+The GRU takes the sum as input and the previous state as its hidden
+state. The evaluated model uses zero dropout and no attention or FiLM.
+A readout MLP maps each final variable state to one scalar $\Delta_i$.
+
+
+For the reduced models the two BP inputs at qubit $i$ are
+\begin{equation}
+  \llr_{z,i}=\ell+g\Delta_i,\qquad \llr_{x,i}=\ell .
+  \label{eq:prior}
+\end{equation}
+Here $g$ is a scalar selected on validation data. The original
+full-graph model instead uses $\ell+\Delta_i$ for both inputs.
+Figure~\ref{fig:reduced} shows the reduced models.
+Appendix~\ref{app:details} gives the original architecture
+and training diagrams.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_reduced}
+\caption{One intervention before flooding BP. (A) Choose one of the
+two reduced networks for the $Z$ component. We evaluate the seven-layer
+network directly. For the three-layer network we retrieve the learned
+prior from a local table. Each path supplies a single starting LLR per
+qubit. (B) The $X$ component uses the common channel prior throughout
+the comparison. Both estimates enter the block failure test.}
+\label{fig:reduced}
+\end{figure*}
+
+\subsection{Training and selection}\label{sec:training}
+
+All decoding networks train on the same 8{,}000 examples from
+$\code{72}{12}{6}$ with two sinusoidally drifting streams,
+$p(t)=p_0+0.015\sin(2\pi t/500)$ and $p_0\in\{0.02,0.03\}$.
+We train for 20 epochs with AdamW, batch size 64 and gradient
+norm clipping at 1. The target is the sampled $Z$ error on each
+qubit. For $q_j=\sigma(-(\ell+\Delta_j))$, the seven-layer model
+uses binary cross-entropy. The other two models use focal
+loss~\cite{Lin2017Focal},
+\begin{equation}
+\mathcal{L}=-\frac{1}{Bn}\sum_{b=1}^{B}\sum_{j=1}^{n}
+\alpha_{t}\,(1-q_{t})^{\gamma}\log q_{t},
+\label{eq:loss}
+\end{equation}
+where $q_t=q_j$ and $\alpha_t=\alpha$ if $e_{z,j}=1$, and $q_t=1-q_j$
+and $\alpha_t=1-\alpha$ otherwise, with $\alpha=0.25$ and $\gamma=2$.
+Probabilities are clamped to $[10^{-7},1-10^{-7}]$ for this loss.
+There is no syndrome term.
+
+Gradients reach the GNN without passing through BP. Ten-iteration flooding
+BP enters training only through model selection. After each of the 20
+epochs the corrected priors $\ell+\Delta$ are decoded with that BP on
+4{,}000 validation shots, and the epoch with the fewest failures is kept.
+
+Supervising the sampled $Z$ error gives a direct target for the
+dominant component and lets us train without unrolling BP. Focal
+loss reduces the contribution of easy examples. This surrogate can penalize a
+logically valid correction. For instance, let $e_z$ occupy half the
+support of a weight-six $Z$ generator $g$. Then $e_z$ and $e_z\oplus g$
+have equal weight and are equally likely under uniform noise. They
+produce the same syndrome and prior, yet their labels differ on all six
+positions. Either correction succeeds on the $Z$ component because the
+residual is the identity or a stabilizer. We did not compare this loss
+with a degeneracy-aware objective~\cite{Liu2019Neural}, so the failure
+analysis cannot establish a causal effect of the target.
+
+
+\paragraph{Hyperparameter search.}
+We used Optuna~\cite{Akiba2019Optuna} with a tree-structured
+Parzen estimator on the reduced graph. We varied depth
+$\{3,5,7\}$, width $\{8,16,32,64\}$, loss (cross-entropy or
+focal with $\gamma\in[0,4]$), learning rate
+$[10^{-4},10^{-2}]$ and weight decay $[10^{-6},10^{-3}]$.
+Of 47 trials, 37 completed and 10 were pruned. For each retained
+checkpoint we evaluated $g=0.5,0.625,\ldots,1.5$ with BP budgets
+4 through 15 on the same validation set at $p=0.04$.
+
+We kept the lowest validation failure count overall and the
+lowest among three-layer networks at six BP iterations.
+The first choice gave 347 failures with seven layers, width 16
+and $g=1.125$ at 15 iterations. The second gave 415 with
+three layers, width 16 and $g=1$. The networks have 17{,}649
+and 7{,}793 parameters, respectively. Learning rate and weight
+decay were $(0.001509,0.0000337)$ and $(0.002,0.0001)$.
+Both configurations were fixed before testing. We included the
+search seed and four further training seeds with independent
+initialization and batch order. Each seed used the same checkpoint
+selection rule. The common ten-step comparison isolates the
+change in priors at the validation checkpoint budget.
+The search did not allocate equal numbers of trials to each depth.
+The original model uses the same learning rate and weight decay as
+the three-layer reduced model. Table~\ref{tab:hparams} compares
+the networks and gives the reference decoder settings.
+
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\captionsetup{hypcap=false}\captionof{table}{Evaluated models. Full uses both check families and
+shares its correction. The reduced networks see only $X$ checks.
+The three-layer reduced model is the one used for lookup.}
+\label{tab:hparams}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+ & Full & Reduced & Reduced \\
+\midrule
+Layers & 3 & 7 & 3 \\
+Width & 32 & 16 & 16 \\
+Parameters & 39{,}329 & 17{,}649 & 7{,}793 \\
+Target & $e_z$ & $e_z$ & $e_z$ \\
+Loss & Focal & Cross-entropy & Focal \\
+Scale $g$ & 1 & 1.125 & 1 \\
+Adjusted prior & $Z$ and $X$ & $Z$ & $Z$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Serial BP-OSD reference}}\\
+\multicolumn{4}{@{}l}{\texttt{ldpc} 2.4.1, \texttt{BpOsdDecoder}, serial schedule}\\
+\multicolumn{4}{@{}l}{Min-sum, scaling 0.8, cap 100, \texttt{osd\_cs} order 10}\\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\section{Experimental setup}\label{sec:setup}
+
+\subsection{Evaluation regimes}\label{sec:regimes}
+
+\paragraph{Reduced models.}
+For each code, all decoders see the same 20{,}000 fresh shots at
+$p=0.04$ and $\eta=20$. Five trained models yield five LERs on
+those shots. We average the rates without combining predictions.
+A separate rate sweep on $\code{72}{12}{6}$ uses the first three
+training seeds and 20{,}000 independent shots at each of
+$p=0.02,0.04,0.06$. We keep these samples separate.
+
+We use normalized min-sum flooding BP with scaling 0.8 and
+clipping at $\pm20$. Fixed budgets return the estimate at the
+specified iteration. For timing with early stopping, each shot
+and CSS component stops separately when the signs of the posterior
+LLRs reproduce its syndrome or when it reaches the cap. A zero
+syndrome with positive priors can return zero immediately.
+The serial BP-OSD reference uses the settings in
+Table~\ref{tab:hparams}, the matched component rates from
+Eq.~\eqref{eq:bias} and its own stopping rule.
+
+\paragraph{Original full-graph model.}
+The following two regimes concern the original checkpoints only
+(Fig.~\ref{fig:experimental_pipeline}).
+\textbf{Regime A (development baseline).} The GNN is evaluated with
+flooding BP, the decoder used to select its checkpoint. This comparison
+isolates the gain relative to that decoder.
+
+\textbf{Regime B (stronger reference decoder).} The same learned
+correction is evaluated with serial-schedule min-sum BP-OSD
+(Table~\ref{tab:hparams}). This tests whether the correction also
+improves a stronger classical decoder. We use the reference
+configuration of Table~\ref{tab:hparams}. Plain
+BP-OSD in the transfer sweep (Table~\ref{tab:gnn_null}) uses $p$ in
+both components. For the overlap analysis (Table~\ref{tab:failure_sets})
+the plain reference uses the matched $p_z,p_x$. On the 20{,}000
+original test shots at $p=0.04$ the two uniform choices gave identical plain
+BP-OSD decisions. The corrected decoder uses
+$\sigma(-(\ell+\Delta_i))$ in both components.
+
+Unless otherwise stated, all experiments use $Z$-biased noise with
+$\eta = 20$.
+
+\subsection{Statistical protocol}\label{sec:metrics}
+
+\paragraph{Block failure.} For each shot let $\hat{e}_z$ and
+$\hat{e}_x$ be the decoder's hard decisions and $r_z=e_z\oplus\hat{e}_z$,
+$r_x=e_x\oplus\hat{e}_x$ the residual errors. A shot fails
+if (i) the estimate does not reproduce the measured syndrome,
+$\Hmat_x\hat{e}_z\neq s_x$ or $\Hmat_z\hat{e}_x\neq s_z$, or (ii) the
+syndrome is reproduced but the residual acts nontrivially on the code
+space, $\mathbf{L}_x r_z\neq\mathbf{0}$ or $\mathbf{L}_z r_x\neq\mathbf{0}$
+over $\F_2$, where the rows of $\mathbf{L}_x$ ($\mathbf{L}_z$) span the
+$k=12$ independent logical operators that detect $Z$ ($X$) errors.
+We call (i) a syndrome mismatch and (ii) a wrong logical class. Only
+(ii) identifies a logical operator. The reported logical error rate
+(LER) counts either kind of block failure once per shot, including when
+both CSS components fail. For circuit data we require a match to the
+detection events and correct observable flips.
+
+
+\paragraph{Uncertainty for the reduced models.}
+We flag estimates based on fewer than 100 failures as preliminary.
+For a paired contrast we first average the difference in failure
+indicators across training seeds within each shot. We resample
+shots with replacement 20{,}000 times and report pointwise
+95\% percentile intervals~\cite{Efron1993}. This preserves pairing
+and conditions on the fitted networks. The sample standard
+deviation across seeds describes training variability separately.
+These intervals do not account for model selection or multiple
+comparisons. Positive gains denote fewer failures.
+
+\paragraph{Original and calibration experiments.}
+For independent shots we use pointwise 95\% Wilson
+intervals~\cite{Wilson1927}. In each paired comparison $n_{10}$ counts
+shots failed only by the reference and $n_{01}$ those failed only by
+the alternative. We use two-sided continuity-corrected McNemar
+tests~\cite{McNemar1947}. A relative reduction is one minus the ratio
+of alternative to reference LER. Drift and circuit analyses resample
+whole streams and profiles respectively, preserving decoder pairs.
+Unless otherwise specified, bootstrap intervals are pointwise 95\% percentile intervals with
+100{,}000 resamples~\cite{Efron1993}.
+
+\paragraph{Comparison families.} We apply Holm's procedure~\cite{Holm1979}
+at level 0.05 separately to the ten original BP-10 comparisons (two rates,
+five seeds), the twenty transfer comparisons, the nine original oracle
+comparisons and the eight drift sign tests. The exploratory BP-100
+follow-up forms its own family of ten. Other tests are unadjusted and
+exploratory. Training, validation and test sets use separate random
+streams. Five training seeds vary initialization and minibatch order,
+sharing the same test shots. We report their mean and sample standard
+deviation or their range. Neither measures test-sample uncertainty.
+
+\section{Results}\label{sec:results}
+
+\subsection{Accuracy and transfer across codes}\label{sec:transfer}
+
+At ten flooding iterations, the learned prior lowers block LER
+for every training seed on all three codes
+(Fig.~\ref{fig:transfer}, Table~\ref{tab:transfer}).
+The seven-layer network trained on $\code{72}{12}{6}$ reduces
+LER by 21.3\% on that code, 48.8\% on Gross and 62.1\% on
+two-Gross. The same weights, scale and nominal prior apply to
+all three. This tests transfer across graphs with the same local
+degrees. Length, encoding rate and distance change together.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_transfer}
+\caption{Seven-layer GNN before ten flooding iterations at $Z$ bias 20.
+(a) Rate sweep with three training seeds on a logarithmic vertical
+scale. Lines join measured points. (b) Independent five-seed test at
+$p=0.04$ on a linear scale. Each setting uses 20{,}000 paired shots.
+Bars give pointwise 95\% Wilson intervals for classical decoders
+and shot-bootstrap intervals for GNN means. The asterisk marks five
+serial BP-OSD failures on two-Gross. BP-OSD has a 100-step cap.
+In (b), median seconds per 64 shots for BP-10 versus direct GNN-BP-10
+were 0.000548 vs.\ 0.008069, 0.001341 vs.\ 0.011081 and
+0.003020 vs.\ 0.011054 from left to right (Intel Core Ultra 9 185H,
+RTX 4060 Laptop GPU for the GNN, including transfers).}
+\label{fig:transfer}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering
+\caption{Block LER (\%) with fixed flooding budgets at $p=0.04$,
+$\eta=20$. GNN entries use the seven-layer model. At ten steps we
+show mean $\pm$ sample SD across five training seeds and the paired
+decrease in percentage points with a 95\% interval. The other columns
+show means or single classical estimates. The starred estimate is preliminary.}
+\label{tab:transfer}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Code & BP-10 & GNN-BP-10 & Paired decrease & BP-100 & GNN-BP-100 & Serial BP-OSD \\
+\midrule
+$\code{72}{12}{6}$ & 10.530 & $8.285\pm0.117$ & 2.245 [2.042, 2.451] & 8.255 & 7.455 & 6.615 \\
+Gross & 7.370 & $3.773\pm0.134$ & 3.597 [3.333, 3.864] & 2.285 & 2.415 & 0.535 \\
+two-Gross & 9.990 & $3.790\pm0.264$ & 6.200 [5.857, 6.544] & 1.185 & 0.875 & 0.025$^*$ \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+In the separate rate sweep the corresponding BP-10 and GNN-BP-10
+rates on the smallest code are 1.435\% and 1.170\% at $p=0.02$,
+10.475\% and 8.237\% at $p=0.04$, and 29.540\% and 24.328\%
+at $p=0.06$. The last rate lies outside the training range.
+
+\paragraph{What if BP runs longer?}
+At the selected budget of 15 steps, the seven-layer network gives
+LERs of 8.133\%, 3.287\% and 3.078\% in order of increasing length.
+On the smallest code the difference from BP-100 is inconclusive
+(0.122 percentage points, 95\% interval $[-0.079,0.327]$).
+BP-100 has lower error on both larger codes than GNN-BP-15.
+When both run for 100 steps, the gains on the smallest and largest
+codes are 0.800 and 0.310 points. On Gross the difference is
+$-0.130$ points $[-0.317,0.055]$. Serial BP-OSD gives the lowest
+LER throughout Table~\ref{tab:transfer}.
+
+\paragraph{Which shots change?}
+On $\code{72}{12}{6}$ the seven-layer GNN repairs 494 of 2{,}106
+BP-10 failures and introduces 45 failures on average. The mismatch
+rate falls from 8.705\% to 2.958\%, while the rate of syndrome
+matches in the wrong logical class rises from 1.825\% to 5.327\%.
+An average of 720.6 shots move from the former category to the latter.
+Both outcomes count as failures.
+
+We traced the first match to the $X$ checks by plain BP's $Z$
+estimate for up to 100 iterations. Among the shots repaired at step
+ten by GNN-BP, 63.3--67.4\% on $\code{72}{12}{6}$, 77.6--80.1\% on
+Gross and 89.2--90.5\% on two-Gross first match at steps 11--100
+(ranges across seeds). A late match describes plain BP's trajectory.
+It does not establish that BP ultimately found the correct logical
+class.
+
+Raveendran and Vasi\'c~\cite{Raveendran2021Trapping} show how
+symmetry can frustrate iterative decoding even when either of two
+competing corrections would succeed. In the fresh sample on
+$\code{72}{12}{6}$, 54 shots had total $Z$ weight three supported
+on a weight-six $Z$ generator. BP-10, BP-100 and all five seven-layer
+GNN-BP-10 models failed on every such shot. Serial BP-OSD succeeded
+on all 54. This diagnostic concerns a specific support pattern.
+A decoding failure by itself does not identify a trapping set.
+
+\subsection{From learned priors to faster decoding}\label{sec:lookup}
+
+The seven-layer model lowers error at a fixed BP budget, but direct
+neural inference increases time per batch on our hardware
+(Fig.~\ref{fig:transfer}). We therefore asked whether we could
+precompute the learned adjustment. For the three-layer network,
+each qubit's output depends on a small set of local syndrome
+patterns. We tabulate the network on these inputs and reuse the
+same table across qubits and code lengths.
+
+In classical LDPC decoding, Xiao et al.~\cite{XiaoFAID} derived
+lookup tables for finite-alphabet variable-node updates from
+neural networks. In quantum decoding, LILLIPUT~\cite{DasLilliput}
+retrieves error assignments for surface codes. Our table supplies
+a per-qubit starting LLR. BP still computes the block correction.
+
+\paragraph{Local inputs.}
+Fix the weights and a common nominal prior. Shared message functions
+and summation make each update invariant to neighbor order, as in
+multiset aggregation~\cite{XuPower}. Each qubit touches three checks.
+After one round its state depends only on the number of incident
+ones, while each check state depends only on its own bit $s$.
+The second qubit update still depends only on that count.
+For the second check update, each of the six incident qubits has
+$s+j$ unsatisfied checks, with $j\in\{0,1,2\}$ from its other checks.
+A histogram of those six $j$ values has $\binom{8}{2}=28$ possibilities.
+Including $s$ gives 56 check types. The third qubit update uses
+an unordered triple of these types, whose bits also determine the
+qubit's own count. Evaluating the frozen network on all such triples
+gives $\binom{58}{3}=30{,}856$ single-precision entries (123{,}424 bytes)
+per prior. The table covers every possible input to this update
+in exact arithmetic. Each shot requires $n$ lookups and linear work
+to form their indices at fixed degrees.
+
+The timed table includes redundant entries. Each check histogram
+includes the central qubit. Its bin is the sum of the other two check
+bits in the triple, so we can remove it and restore it uniquely.
+Counting the five remaining qubits gives $2\binom{7}{2}=42$ types
+and at most $\binom{44}{3}=13{,}244$ entries. We checked this smaller
+index against the timed index on 128 synthetic syndromes for each of
+the three BB codes. All 64{,}512 prior values agreed exactly between
+tables. This checks indexing only. New rates or weights require new
+values, and the construction assumes uniform priors and the reduced
+graph.
+
+
+\paragraph{Agreement with direct inference.}
+For all five three-layer networks on all three codes the largest
+absolute discrepancy between tabulated and direct LLRs was below
+$3\times10^{-6}$. Across the 60{,}000 shots the two implementations
+returned identical six-step correction vectors for each model with
+and without early stopping. This check covers the tested inputs
+and precision. Constructing a table took about 0.02 seconds.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_deployment}
+\caption{Block error versus elapsed time with first-match stopping
+at $p=0.04$ and $\eta=20$. Circles label the caps on plain flooding
+BP (6, 10, 15 and 100). Diamonds use the three-layer GNN table and
+a six-step BP cap. Each point gives the median CPU time for a batch
+of 64 and the LER on 20{,}000 paired shots. Dashed lines join
+measured BP configurations. Axes for time differ across panels.
+Table~\ref{tab:deployment} reports seconds and paired comparisons.}
+\label{fig:deployment}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering
+\caption{Three-layer lookup with first-match stopping on both CSS
+components. GNN LER is the mean across five seeds. Gains are paired
+decreases in percentage points with pointwise 95\% intervals.
+Times are median seconds for 64 shots on an Intel Core Ultra 9 185H,
+excluding setup. Savings are relative to the BP-10 median.}
+\label{tab:deployment}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrcrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Block LER (\%)} & & \multicolumn{2}{c}{Seconds per batch} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){5-6}
+Code & BP-10 & GNN-BP-6 & Paired decrease & BP-10 & GNN-BP-6 & Time saved \\
+\midrule
+$\code{72}{12}{6}$ & 10.465 & 9.646 & 0.819 [0.656, 0.984] & 0.0002542 & 0.0002346 & 7.7\% \\
+Gross & 7.205 & 6.100 & 1.105 [0.862, 1.344] & 0.0005562 & 0.0004650 & 16.4\% \\
+two-Gross & 9.810 & 8.137 & 1.673 [1.343, 2.003] & 0.0014234 & 0.0011467 & 19.4\% \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Time and accuracy with early stopping.}
+With the three-layer table, GNN-BP capped at six steps achieves
+both lower LER and shorter median batch time than BP capped at ten
+on all three codes (Fig.~\ref{fig:deployment}). Appendix~\ref{app:transfer}
+reports both networks' paired outcomes by seed.
+Simply lowering the BP cap to six yields LERs of 13.175\%,
+12.885\% and 17.530\%, respectively. The learned prior also
+reduces the mean number of $Z$ iterations relative to BP-10
+from 2.68 to 1.43, 3.42 to 1.76 and 4.41 to 2.23. At one shot
+per call the respective BP-10 and GNN-BP-6 medians in seconds were
+0.0000311 vs.\ 0.0000332, 0.0000346 vs.\ 0.0000368 and
+0.0000456 vs.\ 0.0000456. The batch advantage does not consistently
+extend to individual requests.
+
+We used the same compiled C++ BP kernel with eight independent
+vector lanes for batches and a scalar path for one shot. Calls
+include input checks, prior evaluation and hard decisions for both
+components. They exclude simulation, initialization and scoring.
+We randomized method order within shared inputs. After ten warmups
+per setting, each seed contributed 501 single calls and 101 batches
+on the smallest code, and 301 and 61 on each larger code.
+Table~\ref{tab:deployment} pools calls across seeds.
+The serial BP-OSD implementation took 0.0012500, 0.0024455
+and 0.0050075 seconds per batch, respectively. It decodes one
+shot at a time via a Python loop. This comparison includes
+differences in batching and implementation.
+The separate direct GPU benchmark used 301 single calls and 61
+batches per seed and code, a resident model and prebuilt graph.
+
+\paragraph{Does the gain require a GNN?}
+We also estimated local error frequencies on the same 8{,}000
+training shots using the three-layer table index. For each pattern
+with $m$ observations and $h$ sampled $Z$ errors we estimate
+$q=(h+\mu)/(m+1)$, where $\mu$ is the pooled training error frequency.
+We add $\lambda[\ell(q)-\ell(\mu)]$ to the nominal $Z$ prior, with
+$\ell(u)=\log((1-u)/u)$. Unobserved groups receive zero adjustment.
+
+Validation at ten steps selected $\lambda=0.75$ from 12 values
+between zero and one. With ten fixed steps the rule yields
+8.705\%, 4.825\% and 5.165\% LER. The seven-layer model improves
+on these by 0.420, 1.052 and 1.375 percentage points, respectively,
+but also sees more distant checks.
+
+For a closer comparison we kept the same empirical values at
+six steps with first-match stopping. The empirical LERs were
+9.305\%, 6.565\% and 8.190\%. Relative to this rule the three-layer
+GNN gains $-0.341$ points $[-0.520,-0.162]$ on the smallest code,
+$0.465$ $[0.238,0.689]$ on Gross and $0.053$ $[-0.236,0.343]$
+on two-Gross. Thus local statistics alone can capture much of
+the gain. The comparison is exploratory because the frequency
+rule's scale was selected at a different budget.
+
+\section{Decoder dependence and calibration}\label{sec:diagnostics}
+
+\subsection{Original full-graph model}\label{sec:gnn_positive}
+
+We now return to the earlier full-graph experiment that motivated
+restricting the learned priors to $Z$. Throughout this subsection
+and Sec.~\ref{sec:mismatch}, GNN-BP refers to the original
+three-layer, width-32 model with a shared correction.
+The test shots and weights differ from those of Sec.~\ref{sec:results}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_fresh}
+\caption{Block logical error rate on $\code{72}{12}{6}$ at $\eta=20$.
+We generated 20{,}000 fresh shots at each rate and decoded each shot
+with every configuration. The GNN curves average the five original full-graph models.
+Pointwise 95\% intervals use Wilson limits for classical decoders and
+20{,}000 bootstrap resamples of paired shots for the GNN means.
+The asterisk marks fewer than 100 failures per decoder.
+Times are median seconds per shot over 501 individual CPU calls at $p=0.04$
+on an Intel Core Ultra 9 185H. We timed both components, including
+GNN inference (seed 0, PyTorch, two threads), with compiled C++ flooding BP
+and the separate \texttt{ldpc} serial BP-OSD implementation.}
+\label{fig:fresh}
+\end{figure*}
+
+
+We evaluate the GNN on held-out shots with the same flooding schedule
+as in model selection. For each training seed we select the
+checkpoint using 4{,}000 validation shots at $p=0.04$ and evaluate it on
+20{,}000 test shots at $p=0.04$ (inside the training range) and 10{,}000
+at $p=0.06$ (outside it).
+
+\begin{table}[!tbp]
+\centering
+\caption{Original test sets. GNN-BP vs.\ flooding BP on $\code{72}{12}{6}$, $\eta=20$,
+         20{,}000 ($p=0.04$) and 10{,}000 ($p=0.06$) held-out test
+         shots. We give the mean and sample SD over five training seeds
+         and the range of paired discordances. Each flooding decoder
+         returns its last hard decision. The 100-step GNN comparison
+         reuses the BP-10-selected checkpoints and is exploratory.}
+\label{tab:gnn_flooding}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & $p=0.04$ & $p=0.06$ \\
+\midrule
+BP, 10 iter. & 0.1078 & 0.2867 \\
+GNN-BP-10 & $0.0942\pm0.0006$ & $0.2564\pm0.0019$ \\
+Reduction & $12.55\%\pm0.57\%$ & $10.58\%\pm0.67\%$ \\
+\quad $n_{10}$ / $n_{01}$ & 313--370 / 64--95 & 343--394 / 66--80 \\
+BP, 100 iter. & 0.0864 & 0.2403 \\
+GNN-BP-100 & $0.0821\pm0.0009$ & $0.2318\pm0.0016$ \\
+Reduction & $4.96\%\pm1.04\%$ & $3.54\%\pm0.65\%$ \\
+\quad $n_{10}$ / $n_{01}$ & 301--341 / 221--251 & 302--329 / 209--244 \\
+\midrule
+Serial BP-OSD & 0.0707 & 0.2138 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:gnn_flooding} summarizes this experiment.
+Over five training seeds, GNN-BP-10 reduces LER relative to BP-10 by
+$12.55\%\pm0.57\%$ at $p=0.04$ and $10.58\%\pm0.67\%$ at $p=0.06$
+(Holm-adjusted McNemar $p<10^{-36}$ for each seed and rate). At 4\%,
+syndrome mismatches fall from 1{,}740 to 838--975 of 20{,}000, while
+some matched syndromes still give logical errors. Plain BP-100 and
+serial BP-OSD both outperform GNN-BP-10. A gradient
+audit on the five checkpoints found non-zero signal through the network
+(input-to-readout gradient ratio $0.63$--$2.19$) and non-trivial LLR
+corrections (mean $|\Delta_i|=0.54$--$1.01$).
+
+\paragraph{Fresh rate sweep.}
+Figure~\ref{fig:fresh} uses independent draws from the same channel
+and the checkpoints selected for Table~\ref{tab:gnn_flooding}.
+For this sweep we evaluated the GNN on an RTX 4060 Laptop GPU and
+used a CPU implementation of the same fixed-step flooding updates.
+Serial BP-OSD used the component rates and could stop early.
+At $p=0.04$, GNN-BP-10 reduced LER from $10.82\%$ to $9.23\%$
+on these new shots, a paired decrease of 1.59 percentage points
+(95\% bootstrap interval 1.40--1.78). Resampling keeps the five models
+fixed. The separate CPU benchmark excludes setup and data generation.
+Its timings depend on implementation and stopping rules.
+
+
+\begin{table}[!tbp]
+\centering
+\caption{Disjoint failure counts by component for flooding BP-10
+on $\code{72}{12}{6}$. Each row uses $N=20{,}000$ at 4\% or
+$N=10{,}000$ at 6\%. GNN rows give ranges across five seeds. Each
+column's rate is its count divided by $N$. Endpoints can come from
+different seeds (Appendix~\ref{app:details}).}
+\label{tab:components}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+$p$ & Decoder & $X$ only & $Z$ only & Both & Either \\
+\midrule
+\rowinput components_rows.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The two CSS components.} At 4\%, BP-10 makes no $X$
+errors (Table~\ref{tab:components}). The shared correction introduces
+7--54 $X$ failures. Only the 7--35 $X$-only failures per seed
+(0.035--0.175\% of shots) increase the block count beyond the $Z$
+failures. At 6\%, the single baseline $X$ failure coincides with a $Z$
+failure. These sparse events provide little evidence about the potential
+benefit of a separate $X$ head in this comparison.
+
+Applying $\Delta$ to $Z$ alone gives a relative reduction of
+$13.3\%\pm0.9\%$ at 4\% and $10.8\%\pm0.7\%$ at 6\%. We chose this
+variant after seeing the test outcomes and retain the shared correction
+as the reference for this experiment. The separate evaluation in
+Sec.~\ref{sec:transfer} uses new shots and independently trained
+$Z$-only models.
+
+\subsection{Transfer of the original correction to BP-OSD}\label{sec:mismatch}
+
+Although the original GNN improves flooding BP, its correction does not
+improve the serial min-sum BP-OSD reference configuration. Note that Tables~\ref{tab:gnn_flooding}
+and~\ref{tab:gnn_null} report different evaluation regimes
+(Regime~A and Regime~B of Sec.~\ref{sec:regimes}) on different
+syndrome sets, and their LER values are not directly comparable.
+
+\begin{table}[!tbp]
+\centering
+\caption{GNN+OSD vs.\ serial BP-OSD on $\code{72}{12}{6}$, $\eta=20$,
+         20{,}000 identical shots per $p$, five training seeds (ranges
+         over seeds). Both decoders use the common $p$ before any
+         correction. The last two columns count seeds for which GNN+OSD is
+         significantly worse (McNemar $p<0.05$), unadjusted and after
+         Holm correction over the 20 tests. No seed is significantly
+         better.}
+\label{tab:gnn_null}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & & & & \multicolumn{2}{c}{Seeds worse} \\
+$p$ & BP-OSD & GNN+OSD & $n_{10}$ / $n_{01}$ & unadj. & Holm \\
+\midrule
+0.020 & 0.0093 & 0.0095--0.0102 & 3 / 7--20 & 1/5 & 1/5 \\
+0.030 & 0.0297 & 0.0306--0.0317 & 21--28 / 46--64 & 5/5 & 4/5 \\
+0.040 & 0.0676 & 0.0688--0.0709 & 52--62 / 84--120 & 4/5 & 2/5 \\
+0.050 & 0.1354 & 0.1384--0.1418 & 94--121 / 169--222 & 5/5 & 5/5 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:gnn_null} and Fig.~\ref{fig:gnn_null_curve} show that
+none of the 20 comparisons favors the GNN in observed LER. Before
+multiplicity adjustment, one seed of
+five is significantly worse at $p=0.02$ and 14 of the 15
+seed--error-rate pairs are significantly \emph{worse} from $p=0.03$ on.
+After Holm correction over the 20 tests, 11 of these 15 remain,
+including all five seeds at $p=0.05$. The same checkpoints improve
+flooding BP, so these data show that the learned correction does not
+transfer unchanged to the stronger decoder.
+
+The transfer changes the BP schedule, iteration limit and use of OSD.
+
+\par\medskip\noindent\begin{minipage}{\columnwidth}
+\centering
+\includegraphics[width=\columnwidth]{fig_F4_phase4_ler}
+\captionsetup{hypcap=false}\captionof{figure}{GNN+OSD vs.\ serial BP-OSD LER on $\code{72}{12}{6}$,
+         $\eta=20$, 20{,}000 shots per point. Bars show 95\% Wilson intervals for
+         BP-OSD and the five-seed range around the mean for GNN+OSD. Markers are offset horizontally
+         for visibility. The cross marks the rate where every seed is
+         significantly worse after Holm correction.}
+\label{fig:gnn_null_curve}
+\end{minipage}\par\medskip
+
+
+
+On the paired shots in Table~\ref{tab:failure_sets}, 1{,}319 of
+1{,}414 BP-OSD failures also defeat BP-10 (93\%). The reverse
+fraction is 1{,}319 of 2{,}155 (61\%). The intersection leaves 836
+failures unique to BP-10 and 95 unique to BP-OSD. All observed BP-100
+failures also defeat BP-10. Syndrome mismatches account for 81\% of
+BP-10 failures and none of the BP-OSD failures. Of the
+313--370 shots the GNN fixes for BP, 91--93\% are non-converged BP shots
+and only 31--36\% are shots that BP-OSD fails, so the GNN's gains lie
+mostly where BP-OSD already succeeds. When the same corrections are
+passed to BP-OSD they reshuffle its failures (237--282 newly failed vs.\
+206--254 rescued shots), almost entirely among shots on which BP itself
+fails. The same pattern holds at $p=0.06$, where 96\% of BP-OSD failures
+are BP failures (and 71\% the other way). Training directly against
+the target decoder, or against a differentiable surrogate of its
+post-processing stage, remains the appropriate test of whether learned
+augmentation can improve BP-OSD.
+
+\par\medskip\noindent\begin{minipage}{\columnwidth}
+\centering
+\captionsetup{hypcap=false}\captionof{table}{Paired failure sets on $\code{72}{12}{6}$, $p=0.04$, $\eta=20$,
+         20{,}000 identical held-out shots. BP denotes 10-step flooding.
+         The reference uses split priors. GNN rows give ranges over
+         five seeds. A mismatch means at least one unsatisfied check.}
+\label{tab:failure_sets}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Decoder & Failures & Mismatches \\
+\midrule
+BP, 10 iter. & 2{,}155 & 1{,}740 \\
+BP, 100 iter. & 1{,}727 & 700 \\
+Serial BP-OSD & 1{,}414 & 0 \\
+GNN + BP, 10 iter. & 1{,}874--1{,}906 & 838--975 \\
+GNN + BP-OSD & 1{,}439--1{,}451 & 0 \\
+\midrule
+\textit{Paired outcomes} & \makecell{BP-OSD\\fails} & \makecell{BP-OSD\\succeeds} \\
+BP-10 fails & 1{,}319 & 836 \\
+BP-10 succeeds & 95 & 17{,}750 \\
+\makecell[l]{BP-100 failures\\also BP failures} & \multicolumn{2}{c}{1{,}727 / 1{,}727} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{What the GNN changes}} \\
+Shots GNN fixes for BP & \multicolumn{2}{c}{313--370} \\
+\quad BP mismatch & \multicolumn{2}{c}{91--93\%} \\
+\quad BP-OSD failure & \multicolumn{2}{c}{31--36\%} \\
+\makecell[l]{BP-OSD failures also\\GNN+BP failures} & \multicolumn{2}{c}{87--88\%} \\
+\makecell[l]{GNN+BP-OSD vs.\ BP-OSD:\\newly failed / rescued} & \multicolumn{2}{c}{237--282 / 206--254} \\
+\bottomrule
+\end{tabular}
+\end{minipage}\par\medskip
+
+\par\medskip\noindent\begin{minipage}{\columnwidth}
+\centering
+\captionsetup{hypcap=false}\captionof{table}{Plain BP-10 failures on $\code{72}{12}{6}$ at $p=0.04$,
+classified by the $Z$ trajectory. A repair requires GNN-BP-10 success
+on both components. Ranges span five seeds. The final row overlaps the
+other classes and counts shots with exactly three errors on at least
+one weight-six $Z$ generator, allowing other errors elsewhere.}
+\label{tab:mechanism}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Class & BP failures & GNN repairs \\
+\midrule
+Wrong class (syndrome met) & 415 & 22--32 \\
+Transient (met before it.~10) & 78 & 5--11 \\
+Slow (first match 11--100) & 1{,}030 & 249--265 \\
+Oscillating (never met) & 631 & 37--78 \\
+Stuck (never met) & 1 & 0 \\
+\midrule
+Total & 2{,}155 & 313--370 \\
+\quad symmetric configuration & 606 & 89--137 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\par\medskip
+
+\paragraph{Which failures does the GNN repair?}
+We traced the hard decisions of plain flooding BP for 100 iterations
+(Table~\ref{tab:mechanism}). A wrong-class estimate matches the syndrome
+at step 10 but has a logical residual. A transient match occurs before
+step 10 and is lost by step 10. A slow match first occurs at steps
+11--100. Among shots with no match, we label a trajectory oscillating
+if the hard decision changes in at least 10 of the last 49 transitions,
+and stuck otherwise. These labels describe the $Z$ trajectory of plain
+BP. A syndrome mismatch alone does not identify a trapping set.
+Stopping at the first match within 10 steps changes the plain BP
+failure count from 2{,}155 to 2{,}146.
+
+GNN-BP-10 repairs 24.2--25.7\% of the 1{,}030 slow matches, compared
+with 5.9--12.4\% of oscillating failures and 5.3--7.7\% of wrong-class
+failures. Slow matches account for 69.7--79.6\% of all repairs.
+For example, seed 0 repairs 313 BP-10 failures and introduces 64 new
+ones. Of its 249 slow repairs, plain BP reaches a correct block estimate
+at least once by step 100 on 167 and never does so on 82. The first
+correct iterate is a retrospective diagnostic that requires the sampled
+error. It is unavailable as a stopping rule.
+
+\paragraph{Matched budgets.} We repeated the comparison at 100 flooding
+iterations using the original checkpoints and one initial GNN pass.
+At 4\% the mean relative reduction falls from 12.55\% to 4.96\%
+(Table~\ref{tab:gnn_flooding}). All ten exploratory comparisons across
+the two rates favor the GNN (Holm-adjusted $p<0.015$). At 4\% the
+seed-0 decoder corrects 301 BP-100 failures and introduces 228, giving
+1{,}654 failures against 1{,}727 for BP-100. Serial BP-OSD still has
+fewer failures (1{,}414). Appendix~\ref{app:details} gives the paired
+counts by seed.
+
+\paragraph{Symmetric stabilizers.} Following the trapping-set analysis
+of Raveendran and Vasi\'c~\cite{Raveendran2021Trapping}, we examined
+shots with exactly three $Z$ errors on the support of a weight-six
+$Z$ generator. This indicator occurs on 700 of 20{,}000 shots at 4\%
+and on 606 of 2{,}155 BP-10 failures. Restricting to total $Z$ weight
+three leaves 57 shots. BP-10, BP-100 and GNN-BP-10 for every seed
+fail on all 57, whereas serial BP-OSD corrects all 57. Among the other
+4{,}466 shots of $Z$ weight three, BP-10 fails on 2.4\%.
+At 6\% the same 10-step pattern holds for 24 such triples.
+
+The budget matters. At 4\%, GNN-BP-100 with seed 4 corrects one of
+the 57 shots (index 18{,}219, also containing one $X$ error).
+Serial BP-OSD changes the update schedule as well as adding
+post-processing, so the comparison cannot isolate which change resolves
+these cases.
+
+\subsection{Decoder configuration sensitivity}\label{sec:baseline}
+
+How much does the choice of classical reference matter?
+We varied the schedule, update rule, budget and post-processing
+on the same sample of two-Gross syndromes.
+
+\begin{table*}[!tp]
+\centering
+\caption{Effect of BP-OSD configuration on $\code{288}{12}{18}$,
+         $p=0.04$, $\eta=20$, 100{,}000 identical shots, priors $p_z$ and
+         $p_x$ of Eq.~\eqref{eq:bias}. 95\% Wilson intervals in brackets.}
+\label{tab:smoking_gun}
+\begin{tabular}{@{}llllcc@{}}
+\toprule
+Config & Schedule & Method & Iter & LER & Errors \\
+\midrule
+Original BP & parallel & sum-product & 30 & 0.0569 [0.0555,0.0583] & 5{,}689 \\
+Reference BP & serial & ms(0.8) & 100 & 0.0017 [0.0015,0.0020] & 174 \\
+Original BP-OSD & parallel & sum-product & 30 & 0.0398 [0.0386,0.0411] & 3{,}983 \\
+Ref.\ BP-OSD & serial & ms(0.8) & 100 & 0.00034 [0.00024,0.00048] & 34 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:smoking_gun} illustrates how strongly decoder
+configuration changes the finite-length result. The original parallel
+sum-product BP-OSD configuration reduces LER from $0.0569$ to $0.0398$
+relative to the corresponding plain BP, but remains far worse than the
+serial min-sum configurations. The reference serial min-sum BP-OSD
+records 34 failures in $10^5$ shots, so its value is preliminary
+by the criterion of Sec.~\ref{sec:metrics}.
+
+A separate $N=100{,}000$-shot experiment (Fig.~\ref{fig:baseline_decomp})
+changes one factor at a time. The flooding comparator is min-sum BP with
+scaling factor $0.8$, at most 100 iterations, stopping at the first
+iteration whose hard decision satisfies the syndrome, with a parallel
+(flooding) schedule. The second decoder is identical except for the
+serial schedule. The third adds OSD-CS-10. The LER falls from
+$1.28\times10^{-2}$ to $1.45\times10^{-3}$ ($8.8\times$, paired
+$n_{10}/n_{01}=1138/3$) and then to $2.7\times10^{-4}$ ($5.4\times$,
+$118/0$), about $47\times$ overall.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_F1_baseline_decomp}
+\caption{Baseline decomposition on $\code{288}{12}{18}$, $p=0.04$,
+         $\eta=20$, 100k identical shots. Min-sum BP (scaling 0.8, at most
+         100 iterations) with flooding and then serial schedule, then
+         serial BP-OSD-CS-10. Bars give 95\% Wilson intervals. Labels give the
+         factor gained at each step. The last estimate (27 failures) is
+         preliminary.}
+\label{fig:baseline_decomp}
+\end{figure}
+
+These data do not identify a universally optimal configuration. They do
+show that schedule, update rule, iteration budget, and post-processing
+can dominate the measured finite-length LER. Learned-decoder comparisons
+must therefore specify and control these parameters.
+
+\subsection{Uniform-prior scaling invariance of min-sum BP}\label{sec:invariance}
+
+\begin{proposition}[Uniform positive-scaling invariance]\label{prop:invariance}
+Consider separate-CSS min-sum BP with no message clipping or offset. If
+all channel LLRs in one CSS component are multiplied by the same factor
+$a>0$, then every BP message and posterior LLR is multiplied by $a$ at
+every iteration. Consequently, all hard decisions are unchanged.
+\end{proposition}
+
+\begin{proof}
+At initialization, each variable-to-check message is proportional to the
+corresponding channel LLR and therefore scales by $a$. Assume all
+variable-to-check messages at iteration $t$ have scaled by $a$. The
+syndrome factor $(-1)^{s_j}$ in Eq.~\eqref{eq:ctv} is unchanged, the sign
+of every message is unchanged because $a>0$, and
+$\min_i a|x_i|=a\min_i|x_i|$. Hence every check-to-variable message also
+scales by $a$. Equation~\eqref{eq:vtc} then shows that the next
+variable-to-check messages scale by $a$. Induction establishes the claim
+for all iterations and for the final posterior LLRs.
+\end{proof}
+
+For a uniform channel prior, replacing a common positive LLR $\Lambda$
+by another positive value $\Lambda'$ is equivalent to the scaling
+$a=\Lambda'/\Lambda$. The proposition explains why changing only the assumed uniform physical
+error rate cannot change hard decisions of ideal min-sum BP. Clipping, offsets, damping rules that depend on
+magnitude, non-uniform priors, or sum-product updates can break the exact
+scaling argument.
+
+We checked the proposition on 2{,}000 shots each. With unclipped
+min-sum BP (serial or flooding, 100 iterations), changing the assumed
+uniform rate from $p=0.015$ to $p=0.0286$ on $\code{288}{12}{18}$, or from
+$p=0.04$ to $p=0.02$ on $\code{72}{12}{6}$, leaves every hard decision
+unchanged (2{,}000/2{,}000). Two cases fall outside the proposition, and
+both change decisions. Our PyTorch min-sum implementation clamps
+messages to $\pm20$ and changes 18 of 2{,}000 decisions on
+$\code{288}{12}{18}$, and sum-product BP changes 25--43 of 2{,}000.
+
+\begin{remark}[What the proposition does and does not imply]
+Uniform scaling preserves decisions under the hypotheses above.
+A GNN can still combine a global noise estimate with local syndrome
+structure to change its nonlinear decision rule. Spatially resolved
+calibration can also change the ordering of reliabilities.
+\end{remark}
+
+
+As an additional check on the reduced-model comparison, we
+gave plain BP the two matched channel priors in Eq.~\eqref{eq:bias}
+instead of one common prior. No ten-step failure flag changed on
+any of the 60{,}000 shots under either stopping rule. After 100
+fixed steps, the failure counts changed from 1{,}651 to 1{,}662,
+457 to 463 and 237 to 242. The implementation clips messages.
+
+\subsection{Per-qubit calibration gap}\label{sec:oraclegap}
+
+For each shot and each qubit $i$, we draw an independent standard
+normal $z_i$ and set
+$p_i=\min(0.5,p\exp(\sigma z_i-\sigma^2/2))$.
+Here $p$ is the nominal mean before capping. At $p=0.04$ and $\sigma=1$
+the realized distribution has mean about 0.039764. Both decoders use
+serial min-sum BP-OSD with the split of Eq.~\eqref{eq:bias}. The
+mean-prior decoder uses $p$ everywhere. The oracle uses $p_i$.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_F2_oracle_gap}
+\caption{Mean-prior and oracle serial BP-OSD LER with Wilson 95\%
+         intervals, 50{,}000 identical shots per point. Each code is
+         shown at its own operating point ($p=0.04$, $0.06$, $0.07$).
+         Because code size and operating point change together, the
+         figure does not show a distance trend.}
+\label{fig:oracle_gap}
+\end{figure}
+
+\begin{table*}[!tp]
+\centering
+\caption{Serial BP-OSD under heterogeneous noise. Absolute LERs have
+95\% Wilson intervals. Paired counts give mean-prior-only and
+oracle-only failures. Panel (a) uses 50{,}000 pairs per row and
+code-specific nominal rates (all nine Holm-adjusted McNemar
+$p<10^{-22}$). Panel (b) uses fresh pairs at common $p=0.04$,
+$\sigma=1$. Its relative reductions include paired bootstrap intervals
+and are descriptive.}
+\label{tab:oracle}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\multicolumn{7}{@{}l}{\textit{(a) Heterogeneity sweep at code-specific rates}} \\
+\midrule
+Code ($d$) & $p$ & $\sigma$ & Mean prior & Oracle & Reduction & $n_{10}$ / $n_{01}$ \\
+\midrule
+$\code{72}{12}{6}$ (6) & 0.04 & 0.25 & 0.0702 [0.0680,0.0724] & 0.0626 [0.0605,0.0647] & 11\% & 681 / 301 \\
+ &  & 0.5 & 0.0686 [0.0665,0.0709] & 0.0489 [0.0471,0.0509] & 29\% & 1{,}340 / 355 \\
+ &  & 1.0 & 0.0688 [0.0666,0.0710] & 0.0240 [0.0227,0.0254] & 65\% & 2{,}435 / 198 \\
+$\code{144}{12}{12}$ (12) & 0.06 & 0.25 & 0.0633 [0.0612,0.0655] & 0.0557 [0.0537,0.0577] & 12\% & 924 / 543 \\
+ &  & 0.5 & 0.0641 [0.0619,0.0662] & 0.0418 [0.0401,0.0436] & 35\% & 1{,}485 / 371 \\
+ &  & 1.0 & 0.0587 [0.0567,0.0608] & 0.0118 [0.0109,0.0128] & 80\% & 2{,}441 / 94 \\
+$\code{288}{12}{18}$ (18) & 0.07 & 0.25 & 0.0668 [0.0646,0.0690] & 0.0582 [0.0562,0.0603] & 13\% & 1{,}089 / 662 \\
+ &  & 0.5 & 0.0661 [0.0640,0.0684] & 0.0391 [0.0374,0.0408] & 41\% & 1{,}804 / 450 \\
+ &  & 1.0 & 0.0557 [0.0537,0.0578] & 0.0065 [0.0059,0.0073] & 88\% & 2{,}525 / 66 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrcccc@{}}
+\toprule
+\multicolumn{6}{@{}l}{\textit{(b) Independent samples at a common nominal rate and spread}} \\
+\midrule
+Code & Pairs & Mean prior & Oracle & Reduction (\%) & $n_{10}$ / $n_{01}$ \\
+\midrule
+\rowinput oracle_rows.tex
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Within each code, the relative benefit of calibration increases with
+$\sigma$ (Fig.~\ref{fig:oracle_gap}). In Table~\ref{tab:oracle}(a) the
+largest reduction is 88\% on two-Gross at $p=0.07$, $\sigma=1$.
+The original sweep changes both the code and the nominal rate.
+
+We therefore fixed $p=0.04$ and $\sigma=1$ across codes
+(Table~\ref{tab:oracle}, panel b). In 10.25 million paired shots, the
+respective reductions are 65.9\%, 83.4\% and 93.2\%. The two-Gross
+estimate uses an independent, fixed sample of 10 million pairs with
+2{,}976 mean-prior failures and 203 oracle failures. We excluded the
+earlier three million pairs used to assess precision. All six absolute
+estimates clear the 100-event guideline. The relative reduction grows
+across these codes, even as the absolute LER difference falls. Length
+$n$, encoding rate $12/n$ and distance change together, so the comparison
+does not isolate an effect of distance.
+
+A syndrome can inform the rate estimate. For example, the probability
+of odd parity at a check depends on the rates of its neighbors.
+A single binary syndrome cannot determine the entire continuous rate
+vector, and the next shot draws a fresh vector. Marginalizing over this
+field gives independent errors across qubits within each component,
+although the shared rate can correlate the two components on a qubit.
+The oracle quantifies the benefit of side information for this decoder.
+It does not bound the performance of all syndrome-only decoders.
+
+\subsection{Drift adaptation}\label{sec:drift}
+
+We test whether per-qubit rate estimates help BP-OSD when the rates
+drift. On $\code{72}{12}{6}$ with nominal $p=0.04$ and $\eta=20$, each
+data qubit $i$ has a log-rate offset $x_i(t)$ that follows a discrete
+Ornstein--Uhlenbeck (AR(1)) process, independently across qubits,
+\begin{equation}
+x_i(t+1)=\rho\,x_i(t)+v\,\xi_i(t),\qquad \rho=\sqrt{1-v^2/\sigma^2},
+\label{eq:ou}
+\end{equation}
+with $\xi_i(t)\sim\mathcal N(0,1)$, $x_i(0)\sim\mathcal N(0,\sigma^2)$ and
+$\sigma=1$, so the stationary spread of the log-rates is $\sigma$ for every
+volatility $v$. The volatility is the per-shot standard deviation of the
+log-rate innovation. At $v=0$ the field is static, and $v=0.1$, $0.35$ and $0.5$
+give correlation times $-1/\ln\rho$ of about 200, 15 and 7 shots. The rate
+of qubit $i$ at shot $t$ is $p_i(t)=\min\bigl(0.5,\,p\,e^{x_i(t)-\sigma^2/2}\bigr)$,
+with mean $p$ before capping. Conditional on these rates we draw
+independent flips using Eq.~\eqref{eq:bias}.
+
+All decoders are serial min-sum BP-OSD (Table~\ref{tab:hparams}) with
+per-qubit priors $\hat p_i\eta/(\eta+1)$ and $\hat p_i/(\eta+1)$. They
+differ only in the rate estimate $\hat p_i(t)$. The \emph{oracle} uses the
+true $p_i(t)$. \emph{Stale} uses $p_i(0)$, a perfect calibration taken at
+the start of the stream and never updated. \emph{Mean} uses the uniform
+rate $p$. \emph{Empir} counts the $Z$ flips $n_i$ in its own decoded
+estimates over the previous $W=32$ shots and shrinks the frequency toward
+$p$ with $K=16$ pseudo-shots,
+$\hat p_i=\frac{\eta+1}{\eta}\,\bigl(n_i+Kp\eta/(\eta+1)\bigr)/(W+K)$.
+\emph{GNN} uses a separate \textsc{TannerGNN} with three layers,
+width 32 and no FiLM. Variable nodes have zero scalar input and the
+checks carry violation frequencies over the preceding $W$ syndromes.
+The network predicts $\hat x_i(t)$, giving
+$\hat p_i=p\exp(\hat x_i-\sigma^2/2)$. All methods clip the estimated
+rate to $[10^{-6},0.5]$ before the CSS split. For each of five training
+seeds we generate 20{,}000 windows over the four volatilities, reserving
+2{,}000 for validation. We minimize mean squared error on the next
+log-rate offset and keep the minimum-validation-loss checkpoint over
+30 epochs (epochs 21, 28, 26, 30 and 21 for seeds 1 through 5).
+
+Each volatility has 20 independent streams of 2{,}532 shots.
+During the first 32 shots the empirical and GNN estimators use the
+nominal prior. We score the remaining 2{,}500 shots per stream.
+We average the five GNN failure counts within each stream and compare
+that average with the frozen and empirical estimators by two-sided
+exact sign tests across streams. All eight comparisons are untied.
+
+\begin{table*}[!tp]
+\centering
+\caption{Drift on $\code{72}{12}{6}$ at nominal $p=0.04$, $\eta=20$,
+$\sigma=1$ and $W=32$. Each row reports serial BP-OSD LER on 50{,}000
+shots from 20 streams. The GNN column gives the range over five training
+seeds. The last columns count streams with fewer/more failures for the
+seed-averaged GNN than for each comparator.}
+\label{tab:drift}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+$v$ & Oracle & Stale & Mean & Empir & GNN & vs.\ stale & vs.\ empir \\
+\midrule
+0.00 & 0.0210 & 0.0210 & 0.0645 & 0.0333 & 0.0428--0.0433 & 0/20 & 0/20 \\
+0.10 & 0.0223 & 0.0747 & 0.0655 & 0.0358 & 0.0474--0.0477 & 20/0 & 0/20 \\
+0.35 & 0.0232 & 0.0821 & 0.0682 & 0.0541 & 0.0602--0.0607 & 20/0 & 0/20 \\
+0.50 & 0.0243 & 0.0819 & 0.0678 & 0.0601 & 0.0648--0.0651 & 20/0 & 0/20 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_F3_drift_adaptation}
+\caption{Block failure rates for serial BP-OSD under drift on
+$\code{72}{12}{6}$ at nominal $p=0.04$, $\sigma=1$. Each group
+represents one volatility. Bars are 95\% intervals from resampling
+20 streams together across decoders. The GNN point averages five
+training seeds. Table~\ref{tab:drift} gives their range.}
+\label{fig:drift_curve}
+\end{figure}
+
+At $v=0$, the frozen calibration remains exact and gives an LER of
+0.0210, compared with 0.0645 for the uniform prior. At $v=0.1$, even
+with a correlation time of about 200 shots, the frozen calibration
+performs worse than the uniform prior (0.0747 vs.\ 0.0655).
+The GNN beats the frozen estimate on every stream at each nonzero
+volatility. The empirical estimator beats the GNN on every stream at
+all four volatilities (Table~\ref{tab:drift}, Fig.~\ref{fig:drift_curve}).
+All eight adjusted sign-test $p$-values are below $0.000016$.
+At $v=0.5$ the excess GNN failure rate over the empirical estimator
+is 0.48 percentage points (paired stream bootstrap interval
+0.34--0.62). The two estimators have different inputs. The empirical
+estimator uses its own decoded errors, whereas the network observes
+only syndrome history.
+
+\subsection{Circuit-level evaluation}\label{sec:circuit}
+
+\paragraph{Circuit and noise model.} We simulate a $Z$-basis memory
+experiment on $\code{72}{12}{6}$ with 6 rounds of syndrome extraction
+(72 data qubits, 36 $X$-check and 36 $Z$-check ancillas). Data qubits are
+prepared in $\ket{0}$. Each round measures all $X$-checks and then all
+$Z$-checks with dedicated ancillas, using CNOT layers from a greedy
+conflict-free schedule. The data qubits are finally measured in the $Z$
+basis. Detectors are (i) the 36 $Z$-checks of round 1, which are
+deterministic for the prepared state, (ii) the XOR of consecutive
+measurements of every check in rounds 2--6, and (iii) the XOR of the last
+$Z$-check outcome with the parity of the measured data qubits in its
+support, giving 432 detectors and 12 logical observables.
+Table~\ref{tab:circuitnoise} specifies the biased single-qubit
+channels. A gate or idle location has mutually exclusive $X$ and $Z$
+outcomes with no $Y$ fault. Independent channels on the two participants
+of a CNOT can both fire. We include no correlated two-qubit channel.
+For each profile, data and ancilla qubits receive independent rates
+$p_q=\min(0.5,p\exp(\sigma z_q-\sigma^2/2))$ with
+$z_q\sim\mathcal N(0,1)$ and $\sigma=1$. Each qubit retains its rate
+at every location for all 500 shots. The nominal $p$ precedes capping.
+
+\begin{table}[!tbp]
+\centering
+\caption{Circuit noise at $\eta=20$. For each location the uniform
+decoder constructs its detector model with $p_q=p$ and the oracle
+uses the profile value $p_q$. The decoder priors are the resulting
+mechanism probabilities.}
+\label{tab:circuitnoise}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Location & Fault \\
+\midrule
+After reset to $\ket{0}$ & $X$, prob.\ $p_q$ \\
+\makecell[l]{After $H$ or CNOT\\(each qubit)} & \makecell[l]{$X$, prob.\ $p_q/(\eta+1)$, or\\$Z$, prob.\ $p_q\eta/(\eta+1)$} \\
+\makecell[l]{Idle qubit,\\each time step} & as after a gate \\
+Before $Z$ measurement & outcome flip, prob.\ $p_q$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Decoders.} Stim~\cite{Gidney2021Stim} converts each noisy
+circuit into a detector error model (DEM) with 4{,}068 fault mechanisms on
+432 detectors. Each mechanism collects the circuit faults that flip the
+same detectors and observables, and its prior is their combined
+probability. The exclusive $X$ and $Z$ outcomes of a channel are treated
+as independent faults (Stim's \texttt{approximate\_disjoint\_errors}). The
+mean-prior decoder uses the DEM of the circuit with every qubit at rate
+$p$, and the oracle uses the DEM of the circuit with each qubit at its true
+rate $p_q$. The two DEMs have the same mechanisms and differ only in their
+priors. Both are decoded with serial min-sum BP-OSD (scaling 0.8, 100
+iterations, OSD-CS order 10), as in Table~\ref{tab:hparams}. We draw 20
+rate profiles at $p\le0.003$ and 40 at $p=0.01$, with 500 shots per
+profile. Failures follow Sec.~\ref{sec:metrics}.
+
+\begin{table}[!tbp]
+\centering
+\caption{Six-round memory on $\code{72}{12}{6}$. Each profile has
+500 shots. LERs are percentages with 95\% profile bootstrap intervals
+where failures were observed. Counts are paired by shot.}
+\label{tab:circuit}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrccrr@{}}
+\toprule
+$p$ & Profiles & Mean prior & Oracle & $n_{10}$ & $n_{01}$ \\
+\midrule
+\rowinput circuit_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+
+
+
+At $p=0.01$ the oracle reduces failures from 269 to 120 in 20{,}000
+shots (Table~\ref{tab:circuit}, Fig.~\ref{fig:circuit_null}). The
+relative reduction is 55.4\% (paired profile bootstrap interval
+47.5--63.1\%). The oracle wins on 38 profiles and loses on two
+(two-sided exact sign test, $p=1.49\times10^{-9}$). The pooled
+McNemar result ($177/28$, $p=4.8\times10^{-25}$) is an exploratory
+shot-level comparison conditional on the sampled profiles.
+
+At $p=0.001$ and $0.003$, neither decoder fails on any of the 20
+profiles. These preliminary observations cannot resolve a gap.
+Resampling all-zero profiles cannot estimate a nonzero upper limit.
+For each decoder and rate, the one-sided exact 95\% upper limit on the
+probability that a fresh 500-shot profile contains \emph{any} failure
+is $1-0.05^{1/20}\simeq0.139$. This limit applies to a profile event.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=\columnwidth]{fig_F6_circuit_oracle}
+\captionsetup{hypcap=false}\captionof{figure}{Circuit results at $\eta=20$, $\sigma=1$. At $p=0.010$
+labels give failures in 20{,}000 paired shots. Bars resample 40 paired
+profiles. Open markers indicate zero observed failures in 10{,}000
+shots per rate.}
+\label{fig:circuit_null}
+\end{minipage}\par\medskip
+
+% ============================================================
+%  VI. DISCUSSION
+% ============================================================
+\section{Discussion}\label{sec:discussion}
+
+
+\subsection{What the learned prior changes}
+
+The ten-step gains exceed the 100-step gains on all three codes. A learned
+prior changes which configurations BP reaches. For instance, on
+$\code{72}{12}{6}$ the seven-layer GNN with ten BP iterations has
+nearly the same LER as plain BP-100. Yet it succeeds on an average
+of 266.6 shots missed by BP-100 and fails on 272.6 that BP-100
+corrects. A fixed number of extra BP iterations does not reproduce
+these outcomes. Only a timing comparison can tell us whether the
+extra computation is worthwhile.
+
+The mismatch and logical-error counts can also move in opposite
+directions. At 100 steps on Gross, the seven-layer model reduces
+mismatches from 2.140\% to 2.036\%, while wrong-class outcomes
+rise from 0.145\% to 0.379\%. A faster syndrome match alone is
+an insufficient objective for training a decoder.
+
+The symmetric triples illustrate the limits of an initial correction.
+Raveendran and Vasi\'c~\cite{Raveendran2021Trapping} describe how symmetry
+can impede iterative decoding. Chytas et al. combine parallel two-bit flipping
+decoders with distinct update rules~\cite{Chytas2025Collective}, and Pradhan et
+al.~\cite{Pradhan2026Linear} modify iterative decoding to mitigate stabilizer-induced traps
+in hypergraph-product and lifted-product codes. Our network changes
+the starting beliefs and leaves the BP update rule fixed. We have no
+direct comparison with these structure-aware methods. A controlled
+loss ablation could test whether degeneracy-aware supervision
+improves these cases~\cite{Liu2019Neural}.
+
+\subsection{Comparison with prior work}\label{sec:priorwork}
+
+Astra~\cite{Maan2025MLBP} uses a learned Tanner-graph message-passing
+decoder and reports BB-code performance competitive with, and in several
+settings better than, BP-OSD under code-capacity depolarizing noise. This
+places our flooding-BP gain in context. Our experiments use biased
+component noise and measure how a fixed correction transfers between
+different code sizes and, for the original model, between decoders.
+
+Gong et al.~\cite{Gong2024GNN} interleave differentiable BP stages with
+GNN corrections on the same sparse graph and show error-floor
+improvements over several post-processing approaches. Our interleaved
+variant (Appendix~\ref{app:variants}) follows the same broad design
+principle, but its decoding performance is not evaluated here, so we do
+not claim a competitive result for that architecture.
+
+Recent circuit-level work on BB codes also reports neural decoders that
+can outperform BP-OSD on the $\code{72}{12}{6}$ code while retaining a
+runtime advantage, although scaling to $\code{144}{12}{12}$ remains more
+challenging~\cite{Blue2026MLBB}. This comparison reinforces the need to evaluate learned decoders against
+both flooding BP and a fully specified strong classical baseline.
+
+Stein et al.~\cite{Stein2026FiLM} condition a neural QEC decoder on
+spatially resolved hardware calibration data using FiLM and evaluate on
+IBM repetition-code experiments. Their conditioning signal is per-qubit
+and calibration-derived, unlike the single global rate $p$ fed to our
+FiLM variant (Appendix~\ref{app:variants}). This distinction is consistent with the oracle experiments
+of Sec.~\ref{sec:oraclegap}, which motivate spatial rather than purely
+global conditioning.
+\subsection{Towards spatially-resolved conditioning}\label{sec:srcf}
+
+The oracle-gap experiment (Sec.~\ref{sec:oraclegap}) shows that
+per-qubit rate side information can materially improve the tested
+BP-OSD decoder. Even the common-rate comparison leaves length, rate
+and distance coupled. Proposition~\ref{prop:invariance} applies to
+uniform scaling of unclipped min-sum BP. Spatial calibration can change
+the ordering of qubit reliabilities. These observations motivate a
+test of spatially resolved FiLM with per-qubit parameters
+$(\gamma_i,\beta_i)$ conditioned on persistent hardware calibration.
+Soft syndrome information~\cite{Raveendran2023Soft}
+is another form of side information that iterative decoders can use. Such
+a decoder should be compared with the
+non-learned frequency estimator of Sec.~\ref{sec:drift} and evaluated
+in a circuit-level setting where the calibration signal remains
+identifiable. Neither condition has been established in the present
+experiments.
+
+
+\subsection{Limitations}\label{sec:limitations}
+
+The transfer study covers three related BB codes at one bias.
+We tested the larger codes at a single nominal rate. The hyperparameter
+search used one validation split, and the intervals condition on
+the selected networks. Architecture, supervision and search effort
+differ between the models. Their results cannot isolate the effect
+of depth. Only the original model was tested as an input to BP-OSD.
+
+The table assumes a fixed nominal prior and a specific three-layer
+architecture. A different prior or network requires new values.
+Measured times depend on hardware, batching and implementation.
+The code-capacity experiments omit measurement noise, correlated
+faults and leakage. The separate circuit experiment uses independent
+single-qubit channels. It does not establish a circuit-level gain
+for the learned priors. In the synthetic drift experiment, qubits
+fluctuate independently with correlation times of 7 to 200 shots.
+
+\section{Conclusion}\label{sec:conclusion}
+
+A single GNN pass improves short-budget flooding BP across three
+BB codes. With ten iterations, the seven-layer model trained on
+$\code{72}{12}{6}$ reduces block LER by 21.3\% on that code and
+by 48.8\% and 62.1\% on the two larger codes at $p=0.04$ and
+$\eta=20$. Most repairs occur on shots where plain BP reaches
+syndrome agreement late. Serial BP-OSD remains more accurate.
+
+Direct inference adds substantial cost. Tabulating a smaller
+network lets us improve both error rate and batch time over BP-10,
+saving 7.7--19.4\% per 64 shots with early stopping. Single-shot
+timing and the competitive empirical rule limit the scope of this
+gain. A useful next test is whether spatial calibration improves
+learned priors enough to justify the cost of updating the table.
+
+\section*{Acknowledgments}
+
+The authors thank the STAR Lab program at the University of Arizona
+for facilitating this research and providing computational resources.
+
+\section*{Data and code availability}
+
+
+{\raggedright The code, trained checkpoints and paired outcomes are
+available at \url{https://github.com/kondshk/adaptive_gnn}.
+Revision \texttt{e0396c4} identifies the earlier baseline.
+The repository includes
+\texttt{analysis/v6} for the original failure and calibration
+studies and \texttt{analysis/v7} for the search, evaluation and
+timing scripts. The replication protocol in
+\texttt{analysis/v7/REPLICATION.md} documents the training seeds,
+paired outcomes and environment. The manuscript source is
+in \texttt{paper/v7/transfer}.\par}
+
+\bibliographystyle{quantum}
+\bibliography{references}
+
+\onecolumngrid
+\clearpage
+\appendix
+
+\section{Proposed variants}\label{app:variants}
+
+\noindent\begin{minipage}[t]{.48\linewidth}
+\small
+This appendix describes optional architectures. Implementation checks
+cover the forward and backward passes, with no comparative evaluation
+of decoding performance. The main decoder uses one GNN pass.
+
+\paragraph{FiLM conditioning.} Feature-wise Linear Modulation
+(FiLM)~\cite{Perez2018FiLM} conditions each GNN layer on an external
+context. A small generator network maps a global noise level to per-layer
+affine parameters $(\gamma^{(\ell)}, \beta^{(\ell)})$, which modulate the
+aggregated messages as $\gamma^{(\ell)} \odot \bvec{m}^{(\ell)} +
+\beta^{(\ell)}$ (Fig.~\ref{fig:tannergnn_arch}). In the implementation the
+generator receives the true global rate $p$ of the shot.
+This scalar contains no per-qubit calibration information.
+
+% algorithm2e checks the document flag even inside the single-column grid.
+\makeatletter\@twocolumnfalse\makeatother
+\begin{algorithm}[H]
+\DontPrintSemicolon
+\SetAlgoLined
+\caption{Two corrections for one component}\label{alg:interleaved}
+\KwIn{Both syndromes $\synd$, component check matrix $H$, matching
+syndrome $s$, channel LLR $\llr$, nominal $p$, budgets $T_1,T_2$}
+\KwOut{Component estimate $\ehat$}
+$F\gets\mathrm{FiLMGen}(p)$\;
+$\Delta_1\gets G_\theta(\llr,0,\synd,F)$\;
+$L\gets\mathrm{BP}_{1:T_1}(H,s,\llr+\Delta_1)$\;
+$q\gets\sigma(-L)$\;
+$\Delta_2\gets G_\theta(L,q,\synd,F)$\;
+Reset check messages to zero\;
+$L'\gets\mathrm{BP}_{T_1+1:T_1+T_2}(H,s,L+\Delta_2)$\;
+\Return{$\hat e_i=\mathbf{1}[L'_i<0]$ for every $i$}
+\end{algorithm}
+\end{minipage}\hfill
+\begin{minipage}[t]{.48\linewidth}
+\small
+
+\paragraph{Neural BP.} Differentiable BP generalises
+Eqs.~\eqref{eq:vtc}--\eqref{eq:ctv} with learnable per-iteration weights on
+the channel LLR, the variable-to-check messages and the check-to-variable
+messages, $w^{(t)} = \mathrm{softplus}(w_\mathrm{raw}^{(t)})/\ln 2$.
+Dividing by $\ln 2$ makes $w_\mathrm{raw}=0$ give $w=1$ exactly, so at
+initialisation the unrolled network is standard min-sum BP with scaling
+factor 0.8.
+
+\paragraph{Interleaved pipeline.}
+Algorithm~\ref{alg:interleaved} operates once per CSS component.
+We use the split priors in Eq.~\eqref{eq:bias}. Each GNN call sees both
+syndrome sets and the current component's LLR. A fifth feature is zero
+at the first call and holds the intermediate variable marginal at the
+second. It remains zero at checks. Both stages and both components
+share the same network, including the FiLM generator. Additive
+corrections are clipped to $[-20,20]$. Stage 2 starts with the
+corrected posterior LLR from stage 1, before sigmoid conversion.
+Check messages restart at zero and the neural weights advance to
+iteration $T_1+1$. Both stages run the specified number of steps.
+
+In the proposed training protocol, examples are regenerated each epoch
+with $p\sim\mathrm{Uniform}[0.01,0.10]$. The objective sums the focal
+losses on final $Z$ and $X$ marginals and adds 0.1 times the sum of
+the two mean check-wise binary cross-entropies. At each check $c$ we
+compare the syndrome bit with the soft parity
+$\tfrac12(1-\prod_{j\in\mathcal N(c)}(1-2q_j))$.
+Gradients pass through both BP stages. The opt-in implementation
+keeps the earlier single-intervention trainer available for compatibility.
+\end{minipage}
+\par\bigskip
+\noindent\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=.92\textwidth]{fig_interleaved_pipeline}
+\captionsetup{hypcap=false}\captionof{figure}{Proposed interleaved decoder for one CSS component.
+The two calls share GNN parameters. Both use the syndrome and nominal
+rate. The second uses the intermediate posterior and marginals, and
+BP restarts with the corrected LLRs. No performance result in the main
+text uses this pipeline.}
+\label{fig:interleaved_pipeline}
+\end{minipage}
+
+\clearpage
+\section{Original full-graph model and outcomes}\label{app:details}
+
+Figures~\ref{fig:tannergnn_arch} and~\ref{fig:experimental_pipeline}
+document the shared correction used for the original comparison in
+Secs.~\ref{sec:gnn_positive} and~\ref{sec:mismatch}.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=.85\textwidth]{fig_tannergnn_arch}
+\captionsetup{hypcap=false}\captionof{figure}{Original full-graph TannerGNN. Variable and check nodes
+         exchange typed messages over $L=3$ layers via edge-type-specific
+         MLPs. A GRU update with a residual connection and layer
+         normalisation follows at each node, and a readout MLP on the
+         variable nodes gives the LLR corrections. In the FiLM variant
+         (dashed, Appendix~\ref{app:variants}), FiLM scales and shifts the
+         aggregated messages at each layer. The reduced networks retain only the $X$ checks and use three or seven layers without FiLM.}
+\label{fig:tannergnn_arch}
+\end{minipage}
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=.79\textwidth]{fig_experimental_pipeline}
+\captionsetup{hypcap=false}\captionof{figure}{Original full-graph training and evaluation. Focal loss updates the GNN.
+BP-10 selects the checkpoint using a separate validation set. Regime A
+uses $p=0.04,0.06$. The transfer sweep in Regime B uses $p=0.02$ to
+$0.05$. The overlap analysis reruns the reference on Regime A shots.
+Pairing is within each comparison.}
+\label{fig:experimental_pipeline}
+\end{minipage}
+
+\par\medskip
+Table~\ref{tab:byseed} reports paired failures at both budgets.
+The last three columns partition the ten-step failures by component.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\centering
+\captionsetup{hypcap=false}\captionof{table}{Flooding BP compared with GNN-BP on 20{,}000 shared shots at
+4\% and 10{,}000 at 6\%. In each group $n_{10}$ counts repairs,
+$n_{01}$ new failures and $F$ total GNN-BP failures. Slow counts repairs
+with a first plain BP $Z$-syndrome match in iterations 11--100.
+Later counts the subset for which plain BP achieves block success at
+least once by step 100.}
+\label{tab:byseed}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrrrrr@{}}
+\toprule
+ & & \multicolumn{5}{c}{10 iterations} & \multicolumn{3}{c}{100 iterations} &
+ \multicolumn{3}{c}{10-step components}\\
+\cmidrule(lr){3-7}\cmidrule(lr){8-10}\cmidrule(l){11-13}
+$p$ & Seed & $n_{10}$ & $n_{01}$ & Slow & Later & $F$ & $n_{10}$ & $n_{01}$ & $F$ &
+ $X$ only & $Z$ only & Both \\
+\midrule
+\rowinput trajectory_rows.tex
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\clearpage
+\section{Reduced models by training seed}\label{app:transfer}
+
+Table~\ref{tab:pairednew} uses the same 20{,}000 shots per code as
+Tables~\ref{tab:transfer} and~\ref{tab:deployment}. Each comparison pairs
+the GNN with plain BP under the same stopping rule. The fixed BP-10
+failure totals are 2{,}106, 1{,}474 and 1{,}998, respectively. With
+first-match stopping they are 2{,}093, 1{,}441 and 1{,}962.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\centering
+\captionsetup{hypcap=false}\captionof{table}{Paired outcomes at $p=0.04$,
+$\eta=20$. Each group shows GNN failures $F$, repairs $n_{10}$ and
+new failures $n_{01}$ relative to BP-10. Late counts repairs where
+plain BP first satisfies the $X$ checks at steps 11--100.}
+\label{tab:pairednew}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+ & & \multicolumn{4}{c}{Seven layers, fixed ten steps} & \multicolumn{3}{c}{Three layers, cap six} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-9}
+Code & Seed & $F$ & $n_{10}$ & $n_{01}$ & Late & $F$ & $n_{10}$ & $n_{01}$ \\
+\midrule
+\rowinput paired_rows.tex
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\subsection*{Sensitivity to stopping and batch latency}
+
+Table~\ref{tab:timings} compares the same two CPU implementations
+with fixed budgets and with first-match stopping. At a fixed budget
+the lookup reduces median batch time by 19.1--22.9\%. Early stopping
+also benefits plain BP, especially on the smallest code. On Gross the
+GNN reduces median time but increases the observed 95th percentile.
+These empirical percentiles describe variation across calls on one
+machine.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\centering
+\captionsetup{hypcap=false}\captionof{table}{Batch latency in seconds
+for 64 shots with the three-layer table and plain BP. Each method
+uses 505 measured batches on $\code{72}{12}{6}$ and 305 on each
+larger code. The last two columns give the 95th percentile (P95)
+with early stopping.}
+\label{tab:timings}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Fixed median} & \multicolumn{2}{c}{First-match median} & \multicolumn{2}{c}{First-match P95} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Code & BP-10 & GNN-BP-6 & BP-10 & GNN-BP-6 & BP-10 & GNN-BP-6 \\
+\midrule
+$\code{72}{12}{6}$ & 0.0005560 & 0.0004498 & 0.0002542 & 0.0002346 & 0.0004112 & 0.0003968 \\
+Gross & 0.0012414 & 0.0009566 & 0.0005562 & 0.0004650 & 0.0008063 & 0.0008538 \\
+two-Gross & 0.0027573 & 0.0021281 & 0.0014234 & 0.0011467 & 0.0021065 & 0.0017954 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\end{document}

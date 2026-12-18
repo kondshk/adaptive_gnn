@@ -36,6 +36,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from copy import copy
 import glob
 import json
 import pathlib
@@ -71,8 +72,14 @@ def _compute_code_capacity_loss(
     """Compute loss for code-capacity mode."""
     if loss_name == "mse":
         return F.mse_loss(marginals_z, z_error) + F.mse_loss(marginals_x, x_error)
-    elif loss_name == "focal":
-        return focal_loss(marginals_z, z_error) + focal_loss(marginals_x, x_error)
+    elif loss_name in ("focal", "focal_syndrome"):
+        base = focal_loss(marginals_z, z_error) + focal_loss(marginals_x, x_error)
+        if loss_name == "focal_syndrome":
+            base = base + syn_weight * (
+                syndrome_consistency_loss(marginals_z, x_syndrome, hx_t)
+                + syndrome_consistency_loss(marginals_x, z_syndrome, hz_t)
+            )
+        return base
     elif loss_name == "weighted_bce":
         return (weighted_bce_loss(marginals_z, z_error, pos_weight=pos_weight)
                 + weighted_bce_loss(marginals_x, x_error, pos_weight=pos_weight))
@@ -95,6 +102,40 @@ def _compute_code_capacity_loss(
 
 def _make_interleaved_decode(args, gnn, dec_z, dec_x, n_qubits, device):
     """Interleaved GNN-BP forward pass shared by training and validation."""
+
+    def two_correction(batch, B, llr_z, llr_x, x_syn, z_syn):
+        # Each CSS branch uses both check sets but its own prior and posterior.
+        # Keep the original four features on checks. The new fifth channel
+        # distinguishes posterior information from the initial invocation.
+        original = batch.x.view(B, -1, 4)
+
+        def correct(llr, marginal=None):
+            view = copy(batch)
+            features = F.pad(original, (0, 1))
+            features[:, :n_qubits, 0] = llr
+            if marginal is not None:
+                features[:, :n_qubits, 4] = marginal
+            view.x = features.flatten(0, 1)
+            delta = gnn(view).reshape(B, n_qubits).clamp(-20., 20.)
+            return llr + delta
+
+        def component(decoder, syn, prior):
+            mid, _, _, posterior = decoder(
+                syn, correct(prior), max_iter=args.stage1_iters,
+                fixed_steps=True, return_llr=True)
+            # Carry the corrected posterior only. A new forward call zeros
+            # all check messages and uses the next neural BP weights.
+            final, _, converged = decoder(
+                syn, correct(posterior, mid), max_iter=args.stage2_iters,
+                fixed_steps=True, offset=args.stage1_iters)
+            return final, converged
+
+        z, cz = component(dec_z, x_syn, llr_z)
+        x, cx = component(dec_x, z_syn, llr_x)
+        return z, x, cz, cx
+
+    if getattr(args, "two_correction", False):
+        return two_correction
 
     def _interleaved_decode(batch, B, llr_z, llr_x, x_syn, z_syn):
         # Uses forward_stages with correction_fn that runs GNN between stages
@@ -186,6 +227,8 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--neural_bp", action="store_true")
 
     # Interleaved training (GNN sees BP mid-state)
+    parser.add_argument("--two_correction", action="store_true",
+                        help="Appendix A: shared FiLM GNN before each fresh neural BP stage")
     parser.add_argument("--interleaved_train", action="store_true",
                         help="Train with interleaved GNN-BP: BP stage1 -> GNN correction -> BP stage2")
     parser.add_argument("--stage1_iters", type=int, default=10,
@@ -210,7 +253,7 @@ def main(argv: List[str] | None = None) -> int:
 
     # Loss
     parser.add_argument("--loss", type=str, default="focal",
-                        choices=["mse", "bce", "weighted_bce", "focal", "coset",
+                        choices=["mse", "bce", "weighted_bce", "focal", "focal_syndrome", "coset",
                                  "constraint", "observable"])
     parser.add_argument("--pos_weight", type=float, default=50.0)
     parser.add_argument("--syn_weight", type=float, default=0.1)
@@ -245,6 +288,25 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--out_dir", type=str, required=True)
 
     args = parser.parse_args(argv)
+
+    # --two_correction is an opt-in recipe. Keep legacy modes unchanged.
+    if args.two_correction:
+        if (args.mode != "code_capacity" or not args.online_regen
+                or args.correction_mode != "additive" or args.noise_feat_dim != 1
+                or args.interleaved_train or args.loss not in ("focal", "focal_syndrome")
+                or args.augment or args.standardize_input):
+            parser.error("--two_correction requires online code capacity, additive corrections, "
+                         "scalar FiLM and unmodified inputs, without --interleaved_train")
+        if min(args.stage1_iters, args.stage2_iters) < 1 or args.samples_per_epoch < 5:
+            parser.error("Use positive stage lengths and at least five online examples")
+        args.interleaved_train = args.use_film = args.neural_bp = True
+        args.node_feat_dim = 5
+        args.bp_iters = args.stage1_iters + args.stage2_iters
+        args.loss = "focal_syndrome"
+        if args.p_range is None:
+            args.p_range = [0.01, 0.10]
+    if args.loss == "focal_syndrome" and args.mode != "code_capacity":
+        parser.error("focal_syndrome requires code capacity")
 
     # Validate argument combinations
     if args.mode == "code_capacity" and args.loss == "observable":
@@ -523,7 +585,7 @@ def main(argv: List[str] | None = None) -> int:
                     z_syn = target_syn[:, mx:]
 
                     if args.interleaved_train:
-                        # Interleaved: BP stage1 -> GNN mid-correction -> BP stage2
+                        # Both interleaved recipes use the same path in validation.
                         marg_z, marg_x, conv_z, conv_x = _interleaved_decode(
                             batch, B, llr_z, llr_x, x_syn, z_syn)
 
@@ -759,6 +821,11 @@ def main(argv: List[str] | None = None) -> int:
                 "edge_types": edge_types,
                 "node_feat_dim": args.node_feat_dim,
                 "interleaved_train": args.interleaved_train,
+                "two_correction": args.two_correction,
+                "loss": args.loss,
+                "syn_weight": args.syn_weight,
+                "p_range": args.p_range,
+                "eta": args.eta,
                 "stage1_iters": args.stage1_iters if args.interleaved_train else None,
                 "stage2_iters": args.stage2_iters if args.interleaved_train else None,
             }
